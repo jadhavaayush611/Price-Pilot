@@ -32,6 +32,7 @@ const DashboardV2Page = lazy(() => import('./pages/DashboardV2Page'));
 const PreferencesPage = lazy(() => import('./pages/PreferencesPage'));
 const RecommendationsPage = lazy(() => import('./pages/RecommendationsPage'));
 const AlternativesPage = lazy(() => import('./pages/AlternativesPage'));
+const ShoppingPlansPage = lazy(() => import('./pages/ShoppingPlansPage'));
 
 // Create TanStack Query Client with optimal caching configuration
 const queryClient = new QueryClient({
@@ -113,6 +114,22 @@ export const App: React.FC = () => {
                   element={
                     <ProtectedRoute>
                       <AiAssistantPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/plans"
+                  element={
+                    <ProtectedRoute>
+                      <ShoppingPlansPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/shopping-plans"
+                  element={
+                    <ProtectedRoute>
+                      <ShoppingPlansPage />
                     </ProtectedRoute>
                   }
                 />

@@ -12,7 +12,8 @@ import { AlternativeList } from '../components/alternative/AlternativeList';
 import { ProductImage } from '../components/common/ProductImage';
 import { GlassPanel } from '../components/common/GlassPanel';
 import { MetricCard } from '../components/common/MetricCard';
-import { PredictiveForecastShell } from '../components/product/PredictiveForecastShell';
+import { PredictivePriceChart } from '../components/product/PredictivePriceChart';
+import type { PredictiveIntelligenceResponse } from '../types';
 import {
   normalizeProductOffers,
   formatOfferObservationTime,
@@ -69,18 +70,15 @@ export const ProductPage: React.FC = () => {
   const lowestPriceLocal = getDisplayPrice(lowestPriceUsd, currency);
   const highestPriceLocal = getDisplayPrice(highestPriceUsd, currency);
 
-  // Verified strictly positive finite price for forecast shell
-  const verifiedForecastPrice = (() => {
-    if (typeof lowestPriceLocal === 'number' && Number.isFinite(lowestPriceLocal) && lowestPriceLocal > 0) {
-      return lowestPriceLocal;
+  // Verified strictly positive finite baseline price in USD for predictive chart
+  const verifiedBaselineUsd = (() => {
+    if (typeof lowestPriceUsd === 'number' && Number.isFinite(lowestPriceUsd) && lowestPriceUsd > 0) {
+      return lowestPriceUsd;
     }
     if (product?.prices && product.prices.length > 0) {
       const firstPrice = product.prices[0].currentPrice;
       if (typeof firstPrice === 'number' && Number.isFinite(firstPrice) && firstPrice > 0) {
-        const displayPrice = getDisplayPrice(firstPrice, currency);
-        if (typeof displayPrice === 'number' && Number.isFinite(displayPrice) && displayPrice > 0) {
-          return displayPrice;
-        }
+        return firstPrice;
       }
     }
     return undefined;
@@ -110,6 +108,38 @@ export const ProductPage: React.FC = () => {
   const [altResponse, setAltResponse] = useState<AlternativeResponse | null>(null);
   const [altLoading, setAltLoading] = useState(true);
   const [altError, setAltError] = useState<string | null>(null);
+
+  // Predictive Intelligence & Trajectory states (WU-14)
+  const [predictiveData, setPredictiveData] = useState<PredictiveIntelligenceResponse | null>(null);
+  const [predictiveLoading, setPredictiveLoading] = useState<boolean>(true);
+  const [predictiveError, setPredictiveError] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!id) return;
+    let isMounted = true;
+    setPredictiveLoading(true);
+    setPredictiveError(false);
+
+    apiService.getPredictiveIntelligence(id)
+      .then((data) => {
+        if (!isMounted) return;
+        setPredictiveData(data);
+      })
+      .catch((err) => {
+        if (!isMounted) return;
+        console.warn('Predictive intelligence endpoint unavailable:', err);
+        setPredictiveError(true);
+      })
+      .finally(() => {
+        if (isMounted) {
+          setPredictiveLoading(false);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [id]);
 
   useEffect(() => {
     if (id) {
@@ -1175,9 +1205,14 @@ export const ProductPage: React.FC = () => {
       )}
 
       {product && (
-        <PredictiveForecastShell
+        <PredictivePriceChart
+          productId={product.id}
           productName={product.name}
-          currentPriceFormatted={verifiedForecastPrice !== undefined ? formatPrice(verifiedForecastPrice, currency) : undefined}
+          currentPrice={verifiedBaselineUsd}
+          currency={currency}
+          data={predictiveData ?? undefined}
+          isLoading={predictiveLoading}
+          isError={predictiveError}
         />
       )}
 

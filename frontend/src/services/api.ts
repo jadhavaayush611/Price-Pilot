@@ -25,10 +25,17 @@ import type {
   AssistantResponseDTO,
   AlternativeResponse,
   AlternativeParams,
-  AlternativeQueryParams
+  AlternativeQueryParams,
+  PredictiveIntelligenceResponse,
+  ShoppingPlan,
+  ShoppingPlanItem,
+  CreateShoppingPlanDTO,
+  UpdateShoppingPlanDTO,
+  CreateShoppingPlanItemDTO
 } from '../types';
 import type { NormalizedOfferDTO } from '../marketplace';
 import { convertToUsd, getDisplayPrice, getSavedCurrency, formatPrice } from '../currency';
+import { getDemoPredictiveIntelligence } from '../fixtures/predictiveFixtures';
 
 export const getApiBaseUrl = (customEnv?: { VITE_API_URL?: string; VITE_API_BASE_URL?: string }): string => {
   const envUrl = customEnv?.VITE_API_URL ?? 
@@ -777,7 +784,405 @@ export const apiService = {
       params: { query, ...params }
     });
     return response.data;
+  },
+
+  // ==========================================
+  // WU-14: Predictive Intelligence & Trajectory API (ADR-04, ADR-05, ADR-08, ADR-13, ADR-17)
+  // ==========================================
+  async getPredictiveIntelligence(
+    productId: string,
+    options?: { allowDemo?: boolean; baselinePrice?: number }
+  ): Promise<PredictiveIntelligenceResponse> {
+    try {
+      const response = await apiClient.get<PredictiveIntelligenceResponse>(`/intelligence/predictive/${productId}`);
+      return {
+        ...response.data,
+        isSimulated: response.data.isSimulated ?? false,
+      };
+    } catch (err) {
+      // Demo fixtures may ONLY be returned when allowed under strict production-safety policy (ADR-17)
+      const isDemoAllowed = isPredictiveDemoAllowed(options?.allowDemo);
+      if (isDemoAllowed) {
+        console.warn(`[Predictive API] Live endpoint unavailable; returning explicit demo fixture for ${productId}`);
+        return getDemoPredictiveIntelligence(productId, options?.baselinePrice);
+      }
+      // Production failures propagate to caller as error/unavailable states
+      throw err;
+    }
+  },
+
+  // ==========================================
+  // WU-14: Shopping Plans Management API (ADR-11 Server Authority)
+  // ==========================================
+  async getShoppingPlans(): Promise<ShoppingPlan[]> {
+    const response = await apiClient.get<ShoppingPlan[]>('/shopping-plans');
+    return response.data;
+  },
+
+  async getShoppingPlan(id: string): Promise<ShoppingPlan> {
+    const response = await apiClient.get<ShoppingPlan>(`/shopping-plans/${id}`);
+    return response.data;
+  },
+
+  async createShoppingPlan(data: CreateShoppingPlanDTO): Promise<ShoppingPlan> {
+    const response = await apiClient.post<ShoppingPlan>('/shopping-plans', data);
+    return response.data;
+  },
+
+  async updateShoppingPlan(id: string, data: UpdateShoppingPlanDTO): Promise<ShoppingPlan> {
+    const response = await apiClient.put<ShoppingPlan>(`/shopping-plans/${id}`, data);
+    return response.data;
+  },
+
+  async deleteShoppingPlan(id: string): Promise<void> {
+    await apiClient.delete(`/shopping-plans/${id}`);
+  },
+
+  async addShoppingPlanItem(planId: string, item: CreateShoppingPlanItemDTO): Promise<ShoppingPlanItem> {
+    const response = await apiClient.post<ShoppingPlanItem>(`/shopping-plans/${planId}/items`, item);
+    return response.data;
+  },
+
+  async updateShoppingPlanItem(planId: string, itemId: string, data: Partial<ShoppingPlanItem>): Promise<ShoppingPlanItem> {
+    const response = await apiClient.put<ShoppingPlanItem>(`/shopping-plans/${planId}/items/${itemId}`, data);
+    return response.data;
+  },
+
+  async removeShoppingPlanItem(planId: string, itemId: string): Promise<void> {
+    await apiClient.delete(`/shopping-plans/${planId}/items/${itemId}`);
   }
 };
+
+/**
+ * Evaluates whether demonstration mock data is permitted under the strict production-safety policy (ADR-17).
+ * Both an explicit development/demo-build environment condition AND a caller/user opt-in are required.
+ * Query flags (?demo=true, ?simulate=true) and options.allowDemo MUST NOT activate mock data in a production build.
+ */
+export function isPredictiveDemoAllowed(allowDemoOption?: boolean): boolean {
+  const env = typeof import.meta !== 'undefined' ? import.meta.env : undefined;
+
+  // 1. Strict environment condition: Must be development mode or an explicit demo build.
+  // In production (PROD === true or MODE === 'production'), mock activation is strictly blocked
+  // unless VITE_ENABLE_DEMO_FIXTURES is explicitly 'true'.
+  const isProduction = env?.PROD === true || env?.MODE === 'production';
+  const isDemoBuild = env?.VITE_ENABLE_DEMO_FIXTURES === 'true';
+
+  if (isProduction && !isDemoBuild) {
+    return false;
+  }
+
+  // 2. Caller or user opt-in required (via options.allowDemo or explicit URL parameter)
+  const isOptedIn = Boolean(allowDemoOption) || isExplicitDemoRequested();
+  return isOptedIn;
+}
+
+/**
+ * Checks if the user or environment explicitly requested demonstration mode via query parameter.
+ * NOTE: Per ADR-17, this cannot activate demo mode independently in production without isPredictiveDemoAllowed().
+ */
+export function isExplicitDemoRequested(): boolean {
+  try {
+    if (typeof window !== 'undefined' && window.location) {
+      const searchParams = new URLSearchParams(window.location.search);
+      return searchParams.get('demo') === 'true' || searchParams.get('simulate') === 'true';
+    }
+  } catch {
+    // Ignore in non-browser or SSR contexts
+  }
+  return false;
+}
+
+// ==========================================
+// Explicit Demo-Only Shopping Plans Store (ADR-11, ADR-17)
+// Retained strictly for sandbox/testing; genuinely memory-only (ZERO localStorage persistence).
+// Must be explicitly initialized via init(); never initializes implicitly.
+// ==========================================
+let inMemoryPlans: ShoppingPlan[] | null = null;
+
+export const demoShoppingPlansStore = {
+  init: (): ShoppingPlan[] => {
+    inMemoryPlans = getDefaultShoppingPlans();
+    return inMemoryPlans;
+  },
+  getPlans: (): ShoppingPlan[] => {
+    if (!inMemoryPlans) {
+      throw new Error('Demo shopping plans store has not been initialized');
+    }
+    return inMemoryPlans;
+  },
+  getPlan: (id: string): ShoppingPlan => {
+    if (!inMemoryPlans) {
+      throw new Error('Demo shopping plans store has not been initialized');
+    }
+    const p = inMemoryPlans.find(x => x.id === id);
+    if (!p) throw new Error(`Demo shopping plan ${id} not found`);
+    return p;
+  },
+  createPlan: (data: CreateShoppingPlanDTO): ShoppingPlan => {
+    if (!inMemoryPlans) {
+      throw new Error('Demo shopping plans store has not been initialized');
+    }
+    return saveLocalShoppingPlan(data);
+  },
+  updatePlan: (id: string, data: UpdateShoppingPlanDTO): ShoppingPlan => {
+    if (!inMemoryPlans) {
+      throw new Error('Demo shopping plans store has not been initialized');
+    }
+    return updateLocalShoppingPlan(id, data);
+  },
+  deletePlan: (id: string): void => {
+    if (!inMemoryPlans) {
+      throw new Error('Demo shopping plans store has not been initialized');
+    }
+    deleteLocalShoppingPlan(id);
+  },
+  addItem: (planId: string, item: CreateShoppingPlanItemDTO): ShoppingPlanItem => {
+    if (!inMemoryPlans) {
+      throw new Error('Demo shopping plans store has not been initialized');
+    }
+    return addLocalShoppingPlanItem(planId, item);
+  },
+  updateItem: (planId: string, itemId: string, data: Partial<ShoppingPlanItem>): ShoppingPlanItem => {
+    if (!inMemoryPlans) {
+      throw new Error('Demo shopping plans store has not been initialized');
+    }
+    return updateLocalShoppingPlanItem(planId, itemId, data);
+  },
+  removeItem: (planId: string, itemId: string): void => {
+    if (!inMemoryPlans) {
+      throw new Error('Demo shopping plans store has not been initialized');
+    }
+    removeLocalShoppingPlanItem(planId, itemId);
+  },
+  reset: (): void => {
+    inMemoryPlans = null;
+  }
+};
+
+function getDefaultShoppingPlans(): ShoppingPlan[] {
+  return [
+    {
+      id: 'plan-audio-creator',
+      title: 'Studio Sound & Streaming Setup',
+      category: 'Electronics',
+      targetDeadline: '2026-12-25',
+      maxBudget: 1200,
+      currency: 'USD',
+      status: 'ACTIVE',
+      totalEstimatedSpend: 849.98,
+      projectedSavings: 110.00,
+      createdAt: '2026-11-20T10:00:00Z',
+      updatedAt: '2026-11-30T12:00:00Z',
+      items: [
+        {
+          id: 'item-headphones',
+          planId: 'plan-audio-creator',
+          productName: 'Sony WH-1000XM5 Wireless Headphones',
+          brand: 'Sony',
+          category: 'Electronics',
+          targetPrice: 320,
+          currentPrice: 329.00,
+          bestOfferUrl: 'https://example.com/sony',
+          sellerName: 'Synthetic Marketplace Alpha',
+          status: 'READY_TO_BUY',
+          priority: 'HIGH',
+          notes: 'Price reached within $9 of target threshold; purchase signal BUY_NOW.',
+          addedAt: '2026-11-20T10:05:00Z',
+          updatedAt: '2026-11-30T12:00:00Z',
+        },
+        {
+          id: 'item-mic',
+          planId: 'plan-audio-creator',
+          productName: 'Shure SM7B Cardioid Dynamic Microphone',
+          brand: 'Shure',
+          category: 'Electronics',
+          targetPrice: 350,
+          currentPrice: 399.00,
+          bestOfferUrl: 'https://example.com/shure',
+          sellerName: 'Synthetic Channel Beta',
+          status: 'WAITING_FOR_SIGNAL',
+          priority: 'MEDIUM',
+          notes: 'Awaiting seasonal holiday promotion drop; current trajectory suggests 10% dip in 14 days.',
+          addedAt: '2026-11-20T10:10:00Z',
+          updatedAt: '2026-11-28T09:00:00Z',
+        },
+        {
+          id: 'item-interface',
+          planId: 'plan-audio-creator',
+          productName: 'Focusrite Scarlett 2i2 4th Gen',
+          brand: 'Focusrite',
+          category: 'Electronics',
+          targetPrice: 160,
+          currentPrice: 159.99,
+          bestOfferUrl: 'https://example.com/focusrite',
+          sellerName: 'Synthetic Audio Store',
+          status: 'PURCHASED',
+          priority: 'HIGH',
+          notes: 'Purchased on early Black Friday discount ($40 savings).',
+          addedAt: '2026-11-20T10:15:00Z',
+          updatedAt: '2026-11-25T15:30:00Z',
+        },
+      ],
+    },
+    {
+      id: 'plan-home-office',
+      title: 'Ergonomic Workspace 2026',
+      category: 'Home & Office',
+      targetDeadline: '2027-01-15',
+      maxBudget: 1500,
+      currency: 'USD',
+      status: 'PLANNING',
+      totalEstimatedSpend: 950.00,
+      projectedSavings: 150.00,
+      createdAt: '2026-11-28T14:00:00Z',
+      updatedAt: '2026-11-30T16:00:00Z',
+      items: [
+        {
+          id: 'item-chair',
+          planId: 'plan-home-office',
+          productName: 'Herman Miller Embody Ergonomic Chair',
+          brand: 'Herman Miller',
+          category: 'Home & Office',
+          targetPrice: 900,
+          currentPrice: 950.00,
+          sellerName: 'Synthetic Ergonomics Corp',
+          status: 'CONSIDERING',
+          priority: 'HIGH',
+          notes: 'Evaluating ergonomic ratings against Steelcase Gesture.',
+          addedAt: '2026-11-28T14:15:00Z',
+        },
+      ],
+    },
+  ];
+}
+
+function getLocalShoppingPlans(): ShoppingPlan[] {
+  if (!inMemoryPlans) {
+    throw new Error('Demo shopping plans store has not been initialized');
+  }
+  return inMemoryPlans;
+}
+
+function saveLocalShoppingPlans(plans: ShoppingPlan[]): void {
+  if (!inMemoryPlans) {
+    throw new Error('Demo shopping plans store has not been initialized');
+  }
+  inMemoryPlans = plans;
+}
+
+function saveLocalShoppingPlan(data: CreateShoppingPlanDTO): ShoppingPlan {
+  const plans = getLocalShoppingPlans();
+  const id = `plan-${Date.now()}`;
+  const now = new Date().toISOString();
+  const newPlan: ShoppingPlan = {
+    id,
+    title: data.title,
+    category: data.category,
+    targetDeadline: data.targetDeadline,
+    maxBudget: data.maxBudget,
+    currency: data.currency || 'USD',
+    status: 'ACTIVE',
+    items: (data.items || []).map((item, idx) => ({
+      ...item,
+      id: `item-${Date.now()}-${idx}`,
+      planId: id,
+      status: item.status || 'CONSIDERING',
+      addedAt: now,
+      updatedAt: now,
+    })),
+    totalEstimatedSpend: 0,
+    projectedSavings: 0,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  newPlan.totalEstimatedSpend = newPlan.items.reduce((acc, it) => acc + (it.currentPrice || it.targetPrice || 0), 0);
+  plans.unshift(newPlan);
+  saveLocalShoppingPlans(plans);
+  return newPlan;
+}
+
+function updateLocalShoppingPlan(id: string, data: UpdateShoppingPlanDTO): ShoppingPlan {
+  const plans = getLocalShoppingPlans();
+  const index = plans.findIndex(p => p.id === id);
+  if (index === -1) throw new Error(`Shopping plan ${id} not found`);
+  const now = new Date().toISOString();
+  const updated: ShoppingPlan = {
+    ...plans[index],
+    ...(data.title !== undefined ? { title: data.title } : {}),
+    ...(data.category !== undefined ? { category: data.category } : {}),
+    ...(data.targetDeadline !== undefined ? { targetDeadline: data.targetDeadline } : {}),
+    ...(data.maxBudget !== undefined ? { maxBudget: data.maxBudget } : {}),
+    ...(data.status !== undefined ? { status: data.status } : {}),
+    updatedAt: now,
+  };
+  plans[index] = updated;
+  saveLocalShoppingPlans(plans);
+  return updated;
+}
+
+function deleteLocalShoppingPlan(id: string): void {
+  const plans = getLocalShoppingPlans().filter(p => p.id !== id);
+  saveLocalShoppingPlans(plans);
+}
+
+function addLocalShoppingPlanItem(planId: string, item: CreateShoppingPlanItemDTO): ShoppingPlanItem {
+  const plans = getLocalShoppingPlans();
+  const plan = plans.find(p => p.id === planId);
+  if (!plan) throw new Error(`Shopping plan ${planId} not found`);
+  const now = new Date().toISOString();
+  const newItem: ShoppingPlanItem = {
+    id: `item-${Date.now()}`,
+    planId,
+    productName: item.productName,
+    productId: item.productId,
+    brand: item.brand,
+    category: item.category,
+    imageUrl: item.imageUrl,
+    targetPrice: item.targetPrice,
+    currentPrice: item.currentPrice,
+    bestOfferUrl: item.bestOfferUrl,
+    sellerName: item.sellerName || 'Synthetic Store',
+    status: item.status || 'CONSIDERING',
+    notes: item.notes,
+    priority: item.priority || 'MEDIUM',
+    addedAt: now,
+    updatedAt: now,
+  };
+  plan.items.push(newItem);
+  plan.totalEstimatedSpend = plan.items.reduce((acc, it) => acc + (it.currentPrice || it.targetPrice || 0), 0);
+  plan.updatedAt = now;
+  saveLocalShoppingPlans(plans);
+  return newItem;
+}
+
+function updateLocalShoppingPlanItem(planId: string, itemId: string, data: Partial<ShoppingPlanItem>): ShoppingPlanItem {
+  const plans = getLocalShoppingPlans();
+  const plan = plans.find(p => p.id === planId);
+  if (!plan) throw new Error(`Shopping plan ${planId} not found`);
+  const itemIndex = plan.items.findIndex(i => i.id === itemId);
+  if (itemIndex === -1) throw new Error(`Item ${itemId} not found in plan ${planId}`);
+  const now = new Date().toISOString();
+  const updatedItem: ShoppingPlanItem = {
+    ...plan.items[itemIndex],
+    ...data,
+    updatedAt: now,
+  };
+  plan.items[itemIndex] = updatedItem;
+  plan.totalEstimatedSpend = plan.items.reduce((acc, it) => acc + (it.currentPrice || it.targetPrice || 0), 0);
+  plan.updatedAt = now;
+  saveLocalShoppingPlans(plans);
+  return updatedItem;
+}
+
+function removeLocalShoppingPlanItem(planId: string, itemId: string): void {
+  const plans = getLocalShoppingPlans();
+  const plan = plans.find(p => p.id === planId);
+  if (!plan) return;
+  plan.items = plan.items.filter(i => i.id !== itemId);
+  plan.totalEstimatedSpend = plan.items.reduce((acc, it) => acc + (it.currentPrice || it.targetPrice || 0), 0);
+  plan.updatedAt = new Date().toISOString();
+  saveLocalShoppingPlans(plans);
+}
 
 

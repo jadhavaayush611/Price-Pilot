@@ -14,7 +14,8 @@ import {
   Bookmark, 
   Bell, 
   Sliders, 
-  Shield 
+  Shield,
+  ClipboardList
 } from 'lucide-react';
 import { NotificationCenter } from './notifications/NotificationCenter';
 import { ThemeToggle } from './ThemeToggle';
@@ -69,6 +70,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                   <div className="h-3.5 w-px bg-[var(--color-border)]" />
                   <div className="flex items-center gap-4">
                     <NavLink to="/assistant" className={navLinkClass}>AI Assistant</NavLink>
+                    <NavLink to="/plans" className={navLinkClass}>Plans</NavLink>
                     <NavLink to="/analytics" className={navLinkClass}>Analytics</NavLink>
                     <NavLink to="/watchlist" className={navLinkClass}>Watchlist</NavLink>
                     <NavLink to="/saved-products" className={navLinkClass}>Saved</NavLink>
@@ -174,9 +176,14 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                 <Activity size={16} /> Analytics
               </NavLink>
               {isAuthenticated && (
-                <NavLink to="/assistant" onClick={() => setMobileMenuOpen(false)} className={mobileNavLinkClass}>
-                  <Bot size={16} /> AI Assistant
-                </NavLink>
+                <>
+                  <NavLink to="/assistant" onClick={() => setMobileMenuOpen(false)} className={mobileNavLinkClass}>
+                    <Bot size={16} /> AI Assistant
+                  </NavLink>
+                  <NavLink to="/plans" onClick={() => setMobileMenuOpen(false)} className={mobileNavLinkClass}>
+                    <ClipboardList size={16} /> Shopping Plans
+                  </NavLink>
+                </>
               )}
             </div>
 

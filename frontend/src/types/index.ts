@@ -749,5 +749,140 @@ export interface AlternativeQueryParams {
   personalized?: boolean;
 }
 
+// ==========================================
+// WU-14: Predictive Intelligence & Forecasting Types (ADR-04, ADR-05, ADR-08, ADR-09, ADR-13)
+// ==========================================
+
+export type ProbabilityCalibrationStatus =
+  | 'CALIBRATED'
+  | 'UNCALIBRATED'
+  | 'PROVISIONAL_PARAMETRIC'
+  | 'INSUFFICIENT_CALIBRATION_DATA';
+
+export interface PredictivePricePoint {
+  date: string; // ISO date YYYY-MM-DD
+  price: number;
+  isForecast: boolean;
+  lowerBound80?: number | null;
+  upperBound80?: number | null;
+  lowerBound95?: number | null;
+  upperBound95?: number | null;
+}
+
+export interface SimulationScenarios {
+  buyNowPrice: number;
+  expectedSavingsByDay: Record<number, number>; // day -> expected savings
+  upwardPriceExposureByDay: Record<number, number>; // day -> financial risk
+  dropProbability?: number | null;
+}
+
+export interface TimingDecision {
+  signal: 'BUY_NOW' | 'WAIT' | 'MONITOR' | 'CONSIDER_ALTERNATIVE';
+  confidenceScore: number;
+  urgency: 'LOW' | 'MEDIUM' | 'HIGH';
+  recommendedActionDate?: string;
+  reasoning: string;
+}
+
+export interface PredictiveIntelligenceResponse {
+  productId: string;
+  isSimulated?: boolean; // Explicit provenance flag (ADR-13, ADR-17)
+  observationCount: number; // Genuine N
+  isDiscontinuous?: boolean;
+  isStaleBaseline?: boolean;
+  calibrationStatus: ProbabilityCalibrationStatus;
+  historicalPoints: Array<{ date: string; price: number; provenance?: string }>;
+  forecastPoints?: PredictivePricePoint[];
+  simulationScenarios?: SimulationScenarios;
+  timingDecision?: TimingDecision;
+  status: 'SUCCESS' | 'INSUFFICIENT_DATA';
+  message?: string;
+}
+
+// ==========================================
+// WU-14: Shopping Plans Domain Types (ADR-11)
+// ==========================================
+
+export type ShoppingPlanStatus =
+  | 'PLANNING'
+  | 'ACTIVE'
+  | 'COMPLETED'
+  | 'ARCHIVED'
+  | 'CANCELLED';
+
+export type ShoppingPlanItemStatus =
+  | 'CONSIDERING'
+  | 'WAITING_FOR_SIGNAL'
+  | 'READY_TO_BUY'
+  | 'PURCHASED'
+  | 'REJECTED';
+
+export interface ShoppingPlanItem {
+  id: string;
+  planId: string;
+  productId?: string;
+  productName: string;
+  brand?: string;
+  category?: string;
+  imageUrl?: string;
+  targetPrice?: number;
+  currentPrice?: number;
+  bestOfferUrl?: string;
+  sellerName?: string;
+  status: ShoppingPlanItemStatus;
+  notes?: string;
+  priority?: 'LOW' | 'MEDIUM' | 'HIGH';
+  addedAt: string;
+  updatedAt?: string;
+}
+
+export interface ShoppingPlan {
+  id: string;
+  userId?: string;
+  title: string;
+  category: string;
+  targetDeadline?: string;
+  maxBudget: number;
+  currency?: CurrencyCode;
+  status: ShoppingPlanStatus;
+  items: ShoppingPlanItem[];
+  totalEstimatedSpend?: number;
+  projectedSavings?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateShoppingPlanDTO {
+  title: string;
+  category: string;
+  targetDeadline?: string;
+  maxBudget: number;
+  currency?: CurrencyCode;
+  items?: Array<Omit<ShoppingPlanItem, 'id' | 'planId' | 'addedAt' | 'updatedAt'>>;
+}
+
+export interface UpdateShoppingPlanDTO {
+  title?: string;
+  category?: string;
+  targetDeadline?: string;
+  maxBudget?: number;
+  status?: ShoppingPlanStatus;
+}
+
+export interface CreateShoppingPlanItemDTO {
+  productId?: string;
+  productName: string;
+  brand?: string;
+  category?: string;
+  imageUrl?: string;
+  targetPrice?: number;
+  currentPrice?: number;
+  bestOfferUrl?: string;
+  sellerName?: string;
+  status?: ShoppingPlanItemStatus;
+  notes?: string;
+  priority?: 'LOW' | 'MEDIUM' | 'HIGH';
+}
+
 export * from '../marketplace/types';
 
