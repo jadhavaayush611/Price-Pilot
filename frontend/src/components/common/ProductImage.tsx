@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import type { LucideIcon } from 'lucide-react';
 import {
   Smartphone,
   Laptop,
@@ -31,7 +32,7 @@ export interface ProductImageProps {
   onClick?: (e: React.MouseEvent<HTMLElement>) => void;
 }
 
-export const getCategoryIcon = (category?: string | null): React.FC<{ className?: string; 'aria-hidden'?: boolean | 'true' | 'false' }> => {
+export const getCategoryIcon = (category?: string | null): LucideIcon => {
   if (!category || typeof category !== 'string') return Package;
 
   const normalized = category.trim().toLowerCase();
@@ -113,6 +114,17 @@ export const getCategoryIcon = (category?: string | null): React.FC<{ className?
   }
 };
 
+const CategoryFallbackIcon: React.FC<{
+  category?: string | null;
+  className?: string;
+  'aria-hidden'?: boolean | 'true' | 'false';
+}> = ({ category, className, 'aria-hidden': ariaHidden }) => {
+  return React.createElement(getCategoryIcon(category), {
+    className,
+    'aria-hidden': ariaHidden,
+  });
+};
+
 export const ProductImage: React.FC<ProductImageProps> = ({
   src,
   alt,
@@ -127,14 +139,15 @@ export const ProductImage: React.FC<ProductImageProps> = ({
   aspectRatio,
   onClick,
 }) => {
+  const [prevSrc, setPrevSrc] = useState(src);
   const [hasError, setHasError] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(Boolean(src));
 
-  // Reset error & loading state whenever source URL changes
-  useEffect(() => {
+  if (prevSrc !== src) {
+    setPrevSrc(src);
     setHasError(false);
     setIsLoading(Boolean(src));
-  }, [src]);
+  }
 
   const getAspectClass = () => {
     switch (aspectRatio) {
@@ -150,7 +163,6 @@ export const ProductImage: React.FC<ProductImageProps> = ({
   };
 
   const isInvalidSrc = !src || typeof src !== 'string' || src.trim() === '' || src === 'null' || src === 'undefined';
-  const FallbackIcon = getCategoryIcon(category);
 
   if (isInvalidSrc || hasError) {
     const displayLabel = fallbackText || category || alt || 'PricePilot';
@@ -163,7 +175,7 @@ export const ProductImage: React.FC<ProductImageProps> = ({
       >
         <div className="flex flex-col items-center justify-center p-3 text-center space-y-1.5">
           <div className="p-2.5 rounded-xl bg-[var(--color-surface-accent)] text-[var(--color-primary)] border border-[var(--color-border)] shadow-inner">
-            <FallbackIcon className="w-6 h-6" aria-hidden="true" />
+            <CategoryFallbackIcon category={category} className="w-6 h-6" aria-hidden="true" />
           </div>
           {showFallbackText && (
             <span className="text-[10px] text-[var(--color-muted-foreground)] font-mono tracking-tight max-w-[120px] truncate">
@@ -185,7 +197,7 @@ export const ProductImage: React.FC<ProductImageProps> = ({
           className="absolute inset-0 bg-[var(--color-surface-accent)]/40 animate-pulse flex items-center justify-center z-10"
           aria-hidden="true"
         >
-          <FallbackIcon className="w-5 h-5 text-[var(--color-muted-foreground)] animate-pulse" />
+          <CategoryFallbackIcon category={category} className="w-5 h-5 text-[var(--color-muted-foreground)] animate-pulse" aria-hidden="true" />
         </div>
       )}
       <img

@@ -138,7 +138,7 @@ export const AiAssistantPage: React.FC = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, loading]);
 
-  const loadConversations = async () => {
+  async function loadConversations() {
     try {
       setConversationsLoading(true);
       const list = await apiService.listAssistantConversations();
@@ -151,9 +151,9 @@ export const AiAssistantPage: React.FC = () => {
     } finally {
       setConversationsLoading(false);
     }
-  };
+  }
 
-  const selectConversation = async (convId: string) => {
+  async function selectConversation(convId: string) {
     setActiveConversationId(convId);
     setError(null);
     try {
@@ -177,7 +177,7 @@ export const AiAssistantPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   const handleCreateNewConversation = async () => {
     try {
@@ -224,7 +224,7 @@ export const AiAssistantPage: React.FC = () => {
     setActiveProduct(null);
   };
 
-  const handleSend = async (textToSend: string) => {
+  async function handleSend(textToSend: string) {
     if (!textToSend.trim() || loading) return;
 
     setError(null);

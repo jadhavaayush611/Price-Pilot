@@ -204,8 +204,8 @@ export const FeaturedPricePreview: React.FC<FeaturedPricePreviewProps> = ({ init
   const innerW = chartWidth - paddingX * 2;
   const innerH = chartHeight - paddingY * 2;
 
-  let linePathD = '';
-  let areaPathD = '';
+  let linePathD: string;
+  let areaPathD: string;
   let lastX = paddingX;
   let lastY = chartHeight / 2;
 

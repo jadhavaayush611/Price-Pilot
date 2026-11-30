@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { apiService, apiClient } from '../services/api';
 import { getSavedCurrency, saveCurrency } from '../currency';
+import type { CurrencyCode } from '../currency';
 
 class LocalStorageMock {
   private store: Record<string, string> = {};
@@ -56,7 +57,7 @@ describe('Auth & Preference Persistence Integration', () => {
     const prefs = await apiService.getUserPreferences();
     expect(prefs.currency).toBe('USD');
 
-    saveCurrency(prefs.currency as any);
+    saveCurrency(prefs.currency as CurrencyCode);
     expect(getSavedCurrency()).toBe('USD');
   });
 });

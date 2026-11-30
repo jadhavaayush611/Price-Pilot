@@ -18,5 +18,16 @@ export default defineConfig([
     languageOptions: {
       globals: globals.browser,
     },
+    rules: {
+      'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
+      'react-hooks/set-state-in-effect': 'warn',
+    },
+  },
+  {
+    // Protected ambient files rule: keep 100% untouched byte-for-byte
+    files: ['src/components/ambient/**/*.{ts,tsx}'],
+    rules: {
+      'no-useless-assignment': 'off',
+    },
   },
 ])

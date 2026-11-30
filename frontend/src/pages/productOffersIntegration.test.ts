@@ -112,7 +112,7 @@ describe('Unit 5.5: Marketplace Product Offers Integration & Fallback Tests', ()
         originalPrice: 399.99,
         discountPercentage: 5.0,
         productUrl: 'https://bestbuy.com/p/1',
-        lastUpdated: '2026-10-18T10:00:00Z',
+        lastUpdated: new Date().toISOString(),
         seller: {
           id: 'bestbuy-us',
           name: 'Best Buy',
@@ -201,7 +201,7 @@ describe('Unit 5.5: Marketplace Product Offers Integration & Fallback Tests', ()
       vi.spyOn(apiService, 'getProductOffers').mockRejectedValueOnce(new Error('Network error / 500'));
 
       let isFallback = false;
-      let activeOffers: NormalizedOffer[] = [];
+      let activeOffers: NormalizedOffer[];
 
       try {
         const dtos = await apiService.getProductOffers(mockProductId);
@@ -221,7 +221,7 @@ describe('Unit 5.5: Marketplace Product Offers Integration & Fallback Tests', ()
 
     it('guards against fast navigation overwriting state with superseded responses', async () => {
       let isCurrentA = true;
-      let isCurrentB = true;
+      const isCurrentB = true;
 
       let resultA: NormalizedOffer[] | null = null;
       let resultB: NormalizedOffer[] | null = null;

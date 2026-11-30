@@ -1,6 +1,7 @@
 import React from 'react';
 import type { AlternativeResponse, AlternativeType } from '../../types';
-import { AlternativeCard, formatAlternativeType } from './AlternativeCard';
+import { AlternativeCard } from './AlternativeCard';
+import { formatAlternativeType } from './alternativeUtils';
 import { AlternativeSkeleton } from './AlternativeSkeleton';
 import { Sparkles, UserCheck, Layers, AlertCircle } from 'lucide-react';
 import { formatPrice, getSavedCurrency, getDisplayPrice } from '../../currency';

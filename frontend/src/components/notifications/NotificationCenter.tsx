@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiService } from '../../services/api';
 import type { PriceAlert } from '../../types';
@@ -29,7 +29,7 @@ export const NotificationCenter: React.FC = () => {
 
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const fetchAlerts = async () => {
+  const fetchAlerts = useCallback(async () => {
     if (!isAuthenticated) return;
     try {
       setLoading(true);
@@ -46,7 +46,7 @@ export const NotificationCenter: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [isAuthenticated]);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -58,7 +58,7 @@ export const NotificationCenter: React.FC = () => {
       setAlerts([]);
       setUnreadCount(0);
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, fetchAlerts]);
 
   // Close dropdown on click outside
   useEffect(() => {

@@ -81,10 +81,11 @@ export const SearchPage: React.FC = () => {
         closeButtonRef.current?.focus();
       }, 50);
 
+      const trigger = filterTriggerRef.current;
       return () => {
         clearTimeout(timer);
         document.body.style.overflow = prevOverflow;
-        filterTriggerRef.current?.focus();
+        trigger?.focus();
       };
     }
   }, [showMobileFilters]);

@@ -469,13 +469,13 @@ export function mapDtoToNormalizedOffer(dto: NormalizedOfferDTO): NormalizedOffe
     },
     provenance: {
       sourceType,
-      verificationStatus: (dto.provenance?.verificationStatus || 'unverified').toLowerCase() as any,
+      verificationStatus: (dto.provenance?.verificationStatus || 'unverified').toLowerCase() as OfferVerificationStatus,
       isLiveVerified: isSimulated ? false : Boolean(dto.provenance?.liveVerified),
       observedAt: dto.provenance?.observedAt,
       rawLastUpdated: dto.provenance?.rawLastUpdated,
       isStale: Boolean(dto.provenance?.stale),
       trustLabel: isSimulated
-        ? (Boolean(dto.provenance?.stale) ? 'Simulated Offer (Stale)' : 'Simulated Offer')
+        ? (dto.provenance?.stale ? 'Simulated Offer (Stale)' : 'Simulated Offer')
         : (dto.provenance?.trustLabel || 'Catalog Offer'),
       trustDescription: dto.provenance?.trustDescription || (isSimulated ? 'Simulated offline offer for demonstration and testing.' : 'Catalog demonstration data.'),
     },

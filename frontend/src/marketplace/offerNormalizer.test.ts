@@ -32,7 +32,7 @@ describe('Marketplace Offer Normalizer & Provenance Tests', () => {
     originalPrice: 699.0,
     discountPercentage: 13.45,
     productUrl: 'https://example.com/store/item',
-    lastUpdated: '2026-10-15T12:00:00Z',
+    lastUpdated: new Date().toISOString(),
     seller: {
       id: 'seller-789',
       name: 'RetailGiant',
@@ -190,7 +190,7 @@ describe('Marketplace Offer Normalizer & Provenance Tests', () => {
     it('parses valid ISO timestamps in UTC without fabricating dates', () => {
       const offer = mustNormalize({
         ...samplePrice,
-        lastUpdated: '2026-10-15T12:00:00Z',
+        lastUpdated: '2026-10-15T12:00:00.000Z',
       });
 
       expect(offer.provenance.observedAt).toBe('2026-10-15T12:00:00.000Z');

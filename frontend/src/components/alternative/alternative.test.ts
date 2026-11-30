@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { apiService, apiClient } from '../../services/api';
 import type { AlternativeResponse, AlternativeProduct, AlternativeType } from '../../types';
-import { formatAlternativeType } from './AlternativeCard';
+import { formatAlternativeType } from './alternativeUtils';
 
 describe('Alternative Finder Frontend Integration', () => {
   beforeEach(() => {

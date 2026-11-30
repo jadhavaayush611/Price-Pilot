@@ -6,15 +6,7 @@ import { ComparisonTable } from '../components/comparison/ComparisonTable';
 import { ComparisonSelector } from '../components/comparison/ComparisonSelector';
 import { ComparisonSkeleton } from '../components/comparison/ComparisonSkeleton';
 import { ShieldAlert, Layers } from 'lucide-react';
-
-export const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export const parseValidUuids = (raw: string | null | undefined): string[] => {
-  if (!raw) return [];
-  const tokens = raw.split(',').map((s) => s.trim()).filter(Boolean);
-  const valid = tokens.filter((token) => UUID_REGEX.test(token));
-  return Array.from(new Set(valid)).slice(0, 5);
-};
+import { UUID_REGEX, parseValidUuids } from './comparisonUtils';
 
 export const ComparisonPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -152,8 +144,9 @@ export const ComparisonPage: React.FC = () => {
       setSaveTitle('');
       setSaveNotes('');
       loadSavedComparisonsList();
-    } catch (err: any) {
-      setSaveStatusMsg(err?.response?.data?.message || 'Failed to save comparison. Please ensure you are logged in.');
+    } catch (err: unknown) {
+      const errorMsg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      setSaveStatusMsg(errorMsg || 'Failed to save comparison. Please ensure you are logged in.');
     } finally {
       setSaving(false);
     }
@@ -163,8 +156,9 @@ export const ComparisonPage: React.FC = () => {
     try {
       await apiService.deleteSavedComparison(id);
       loadSavedComparisonsList();
-    } catch (err: any) {
-      alert(err?.response?.data?.message || 'Failed to delete saved comparison.');
+    } catch (err: unknown) {
+      const errorMsg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      alert(errorMsg || 'Failed to delete saved comparison.');
     }
   };
 

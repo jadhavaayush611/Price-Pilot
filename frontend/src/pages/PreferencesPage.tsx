@@ -40,10 +40,6 @@ export const PreferencesPage: React.FC = () => {
   const [priceSensitivity, setPriceSensitivity] = useState<PriceSensitivity>('MEDIUM');
   const [availabilityPreference, setAvailabilityPreference] = useState<AvailabilityPreference>('ALL');
 
-  useEffect(() => {
-    fetchPreferences();
-  }, []);
-
   const fetchPreferences = async () => {
     setLoading(true);
     try {
@@ -68,6 +64,10 @@ export const PreferencesPage: React.FC = () => {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    fetchPreferences();
+  }, []);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();

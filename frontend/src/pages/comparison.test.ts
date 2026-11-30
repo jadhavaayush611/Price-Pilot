@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { parseValidUuids, UUID_REGEX } from './ComparisonPage';
+import { parseValidUuids, UUID_REGEX } from './comparisonUtils';
 import { apiService, apiClient } from '../services/api';
 
 describe('Product Comparison Engine Unit & Contract Tests', () => {
@@ -80,7 +80,7 @@ describe('Product Comparison Engine Unit & Contract Tests', () => {
 
   describe('Comparison API Request Dispatching', () => {
     it('dispatches comparison request to backend with real UUIDs only', async () => {
-      const mockMatrix: any = {
+      const mockMatrix: Record<string, unknown> = {
         comparisonId: 'matrix-123',
         products: [
           { id: uuid1, name: 'Product 1', brand: 'Brand 1', lowestPrice: 100 },

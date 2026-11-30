@@ -1,9 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import type { AlternativeProduct, AlternativeType } from '../../types';
+import type { AlternativeProduct } from '../../types';
 import { Award, Sparkles, UserCheck, Star, Layers, TrendingDown, TrendingUp, AlertTriangle, Tag } from 'lucide-react';
 import { formatPrice, getSavedCurrency, getDisplayPrice } from '../../currency';
 import { ProductImage } from '../common/ProductImage';
+import { formatAlternativeType } from './alternativeUtils';
 
 export interface AlternativeCardProps {
   alternative: AlternativeProduct;
@@ -11,29 +12,6 @@ export interface AlternativeCardProps {
   sourceProductName?: string;
   sourceProductPrice?: number;
   isPersonalized?: boolean;
-}
-
-/**
- * Presentation-only mapping from backend AlternativeType enum to user-friendly label.
- */
-export function formatAlternativeType(type?: AlternativeType | string): string {
-  if (!type) return 'Alternative';
-  switch (type.toUpperCase()) {
-    case 'CHEAPER':
-      return 'Cheaper Alternative';
-    case 'SIMILAR':
-      return 'Similar Product';
-    case 'BETTER_VALUE':
-      return 'Better Value';
-    case 'PERFORMANCE_UPGRADE':
-      return 'Performance Upgrade';
-    case 'PREMIUM':
-      return 'Premium Alternative';
-    case 'BUDGET_FALLBACK':
-      return 'Budget Alternative';
-    default:
-      return type.replace(/_/g, ' ');
-  }
 }
 
 export const AlternativeCard: React.FC<AlternativeCardProps> = ({
