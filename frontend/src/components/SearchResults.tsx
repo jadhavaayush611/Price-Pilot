@@ -74,17 +74,17 @@ export const SearchResults: React.FC<SearchResultsProps> = React.memo(({
           {[1, 2, 3, 4, 5, 6].map((n) => (
             <div
               key={n}
-              className="h-[420px] rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border)] flex flex-col justify-between p-5 relative overflow-hidden"
+              className="h-[430px] rounded-2xl bg-[var(--surface-primary)] border border-[var(--border-subtle)] flex flex-col justify-between p-5 relative overflow-hidden shadow-glass"
             >
-              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-[var(--color-surface-accent)]/20 to-transparent -translate-x-full animate-[shimmer_1.5s_infinite]" />
+              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-[var(--surface-accent)]/30 to-transparent -translate-x-full animate-shimmer" />
               <div>
-                <div className="aspect-[4/3] rounded-xl bg-[var(--color-surface-accent)] border border-[var(--color-border)] mb-4 animate-pulse" />
-                <div className="h-3 w-16 bg-[var(--color-surface-accent)] rounded mb-2.5 animate-pulse" />
-                <div className="h-5 w-48 bg-[var(--color-surface-accent)] rounded mb-3.5 animate-pulse" />
-                <div className="h-3.5 w-full bg-[var(--color-surface-accent)] rounded mb-2 animate-pulse" />
-                <div className="h-3.5 w-3/4 bg-[var(--color-surface-accent)] rounded animate-pulse" />
+                <div className="aspect-[4/3] rounded-xl bg-[var(--surface-accent)] border border-[var(--border-subtle)] mb-4 animate-pulse" />
+                <div className="h-3 w-16 bg-[var(--surface-accent)] rounded mb-2.5 animate-pulse" />
+                <div className="h-5 w-48 bg-[var(--surface-accent)] rounded mb-3.5 animate-pulse" />
+                <div className="h-3.5 w-full bg-[var(--surface-accent)] rounded mb-2 animate-pulse" />
+                <div className="h-3.5 w-3/4 bg-[var(--surface-accent)] rounded animate-pulse" />
               </div>
-              <div className="h-11 w-full bg-[var(--color-surface-accent)] rounded-xl mt-4 animate-pulse" />
+              <div className="h-11 w-full bg-[var(--surface-accent)] rounded-xl mt-4 animate-pulse" />
             </div>
           ))}
         </div>
@@ -97,12 +97,12 @@ export const SearchResults: React.FC<SearchResultsProps> = React.memo(({
       <motion.div 
         initial={{ opacity: 0, scale: 0.98 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="flex flex-col items-center justify-center py-20 px-4 border border-[var(--color-border)] border-dashed rounded-2xl bg-[var(--color-surface)]/50 backdrop-blur-sm text-center"
+        className="flex flex-col items-center justify-center py-20 px-4 border border-[var(--border-subtle)] border-dashed rounded-2xl bg-[var(--glass-bg)] backdrop-blur-xl text-center shadow-glass"
       >
-        <div className="h-12 w-12 rounded-xl bg-[var(--color-surface-accent)] border border-[var(--color-border)] flex items-center justify-center mb-4">
-          <Inbox className="h-6 w-6 text-[var(--color-muted-foreground)]" aria-hidden="true" />
+        <div className="h-14 w-14 rounded-2xl bg-[var(--surface-accent)] border border-[var(--border-subtle)] flex items-center justify-center mb-4 shadow-inner">
+          <Inbox className="h-7 w-7 text-cyan-400" aria-hidden="true" />
         </div>
-        <h3 className="text-[var(--color-foreground)] font-semibold mb-1">No products found</h3>
+        <h3 className="text-[var(--color-foreground)] font-bold text-base mb-1">No products found</h3>
         <p className="text-xs text-[var(--color-muted-foreground)] max-w-xs leading-relaxed">
           We couldn't find any products matching your search criteria. Try adjusting your filters, budget, or spelling.
         </p>
@@ -114,43 +114,43 @@ export const SearchResults: React.FC<SearchResultsProps> = React.memo(({
     switch (badge) {
       case 'Best Match':
         return (
-          <span key={index} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/30">
-            <Award className="h-3 w-3" aria-hidden="true" />
+          <span key={index} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-violet-500/15 text-violet-300 border border-violet-500/30">
+            <Award className="h-3 w-3 text-violet-400" aria-hidden="true" />
             Best Match
           </span>
         );
       case 'Lowest Historical Price':
         return (
-          <span key={index} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
-            <TrendingDown className="h-3 w-3" aria-hidden="true" />
+          <span key={index} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            <TrendingDown className="h-3 w-3 text-emerald-400" aria-hidden="true" />
             Historical Low
           </span>
         );
       case 'Best Value':
       case 'Excellent Deal':
         return (
-          <span key={index} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
-            <Sparkles className="h-3 w-3" aria-hidden="true" />
+          <span key={index} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+            <Sparkles className="h-3 w-3 text-amber-400" aria-hidden="true" />
             Excellent Deal
           </span>
         );
       case 'Good Deal':
         return (
-          <span key={index} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30">
-            <Tag className="h-3 w-3" aria-hidden="true" />
+          <span key={index} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+            <Tag className="h-3 w-3 text-cyan-400" aria-hidden="true" />
             Good Deal
           </span>
         );
       case 'In Stock':
         return (
-          <span key={index} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--color-surface-accent)] text-[var(--color-foreground)] border border-[var(--color-border)]">
-            <CheckCircle className="h-2.5 w-2.5 text-emerald-500" aria-hidden="true" />
+          <span key={index} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--surface-accent)] text-[var(--color-foreground)] border border-[var(--border-subtle)]">
+            <CheckCircle className="h-2.5 w-2.5 text-emerald-400" aria-hidden="true" />
             In Stock
           </span>
         );
       default:
         return (
-          <span key={index} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--color-surface-accent)] text-[var(--color-foreground)] border border-[var(--color-border)]">
+          <span key={index} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--surface-accent)] text-[var(--color-foreground)] border border-[var(--border-subtle)]">
             {badge}
           </span>
         );
@@ -187,26 +187,23 @@ export const SearchResults: React.FC<SearchResultsProps> = React.memo(({
             <motion.article
               key={product.id}
               variants={itemVariants}
-              whileHover={{ 
-                y: -4, 
-                borderColor: isItemPersonalized ? 'rgba(99, 102, 241, 0.4)' : 'var(--color-ring)',
-              }}
-              className={`flex flex-col justify-between p-5 rounded-2xl bg-[var(--color-surface)] border transition-all duration-300 group cursor-pointer shadow-sm ${
+              whileHover={{ y: -4 }}
+              className={`flex flex-col justify-between p-5 rounded-2xl bg-[var(--glass-bg)] border transition-all duration-300 group cursor-pointer shadow-glass backdrop-blur-xl ${
                 isItemPersonalized
-                  ? 'border-indigo-500/40 hover:border-indigo-500/70 hover:shadow-md'
-                  : 'border-[var(--color-border)] hover:border-[var(--color-ring)]/40 hover:shadow-md'
+                  ? 'border-indigo-500/30 hover:border-indigo-400 hover:shadow-glow-indigo'
+                  : 'border-[var(--glass-border)] hover:border-cyan-400/40 hover:shadow-glow-cyan'
               }`}
               onClick={() => navigate(`/product/${product.id}`)}
               aria-label={`Product: ${product.name}, price from ${lowest ? formatPrice(getDisplayPrice(lowest, currency), currency) : 'not listed'}`}
             >
               <div>
                 {/* Image container */}
-                <div className="aspect-[4/3] rounded-xl overflow-hidden bg-[var(--color-surface-accent)] border border-[var(--color-border)] mb-4 relative">
+                <div className="aspect-[4/3] rounded-xl overflow-hidden bg-[var(--surface-accent)]/60 border border-[var(--border-subtle)] mb-4 relative shadow-inner">
                   <ProductImage
                     src={product.imageUrl}
                     alt={product.name}
                     category={product.category}
-                    className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500"
+                    className="w-full h-full object-contain p-2 group-hover:scale-[1.03] transition-transform duration-500"
                     showFallbackText
                     fallbackText={product.brand}
                   />
@@ -217,10 +214,10 @@ export const SearchResults: React.FC<SearchResultsProps> = React.memo(({
                         e.stopPropagation();
                         onToggleSave(product.id);
                       }}
-                      className={`absolute top-3 left-3 p-2 rounded-lg backdrop-blur-md transition-all active:scale-95 shadow-md border ${
+                      className={`absolute top-3 left-3 p-2 rounded-xl backdrop-blur-md transition-all active:scale-95 shadow-md border ${
                         isSaved
-                          ? 'bg-rose-500/20 border-rose-500/40 text-rose-500'
-                          : 'bg-[var(--color-surface)]/80 border-[var(--color-border)] text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-[var(--color-surface)]'
+                          ? 'bg-rose-500/20 border-rose-500/40 text-rose-400'
+                          : 'bg-[var(--surface-primary)]/80 border-[var(--border-subtle)] text-[var(--color-muted-foreground)] hover:text-rose-400 hover:border-rose-400/30'
                       }`}
                       title={isSaved ? "Remove from Saved" : "Save Product"}
                       aria-label={isSaved ? `Remove ${product.name} from saved` : `Save ${product.name}`}
@@ -229,7 +226,7 @@ export const SearchResults: React.FC<SearchResultsProps> = React.memo(({
                     </button>
                   )}
                   {maxDiscount > 0 && (
-                    <span className="absolute top-3 right-3 px-2.5 py-1 rounded bg-rose-500/90 backdrop-blur-sm text-[10px] font-bold text-white tracking-wider uppercase shadow-md">
+                    <span className="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/40 backdrop-blur-md text-[10px] font-bold text-emerald-300 tracking-wider uppercase shadow-xs">
                       Save {maxDiscount.toFixed(0)}%
                     </span>
                   )}
@@ -238,15 +235,15 @@ export const SearchResults: React.FC<SearchResultsProps> = React.memo(({
                 {/* Discovery Badges & Personalized Badges */}
                 <div className="flex flex-wrap items-center gap-1.5 mb-2.5">
                   {isItemPersonalized && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30">
-                      <Sparkles className="h-3 w-3 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 shadow-xs">
+                      <Sparkles className="h-3 w-3 text-indigo-400" aria-hidden="true" />
                       Personalized
                     </span>
                   )}
                   {isItemPersonalized && product.personalizedScore !== undefined && product.personalizedScore > 0 && (
                     <span 
                       title={product.personalizationAdjustment ? `Personalized Match Score: ${Math.round(product.personalizedScore)}/100 (Adjustment: +${product.personalizationAdjustment.toFixed(1)})` : `Match Score: ${Math.round(product.personalizedScore)}/100`}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[var(--color-surface-accent)] border border-[var(--color-border)] text-indigo-700 dark:text-indigo-300"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[var(--surface-accent)] border border-[var(--border-subtle)] text-indigo-300"
                     >
                       Score: {Math.round(product.personalizedScore)}/100
                     </span>
@@ -256,39 +253,39 @@ export const SearchResults: React.FC<SearchResultsProps> = React.memo(({
 
                 {/* Brand & Category */}
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] font-bold tracking-widest uppercase text-[var(--color-muted-foreground)]">
+                  <span className="text-[10px] font-mono font-bold tracking-widest uppercase text-cyan-400">
                     {product.brand}
                   </span>
-                  <span className="h-1 w-1 rounded-full bg-[var(--color-border)]" aria-hidden="true" />
-                  <span className="text-[10px] font-semibold text-[var(--color-muted-foreground)]">
+                  <span className="h-1 w-1 rounded-full bg-[var(--border-subtle)]" aria-hidden="true" />
+                  <span className="text-[10px] font-medium text-[var(--color-muted-foreground)]">
                     {product.category}
                   </span>
                 </div>
                 
                 {/* Title */}
-                <h3 className="font-semibold text-[var(--color-foreground)] text-base leading-snug mt-1.5 mb-2 line-clamp-2 transition-colors">
+                <h3 className="font-bold text-[var(--color-foreground)] text-base leading-snug mt-1.5 mb-2 line-clamp-2 group-hover:text-cyan-300 transition-colors">
                   {product.name}
                 </h3>
 
                 {/* Personalized Evidence (Preference Alignment) */}
                 {isItemPersonalized && product.personalizedEvidence && product.personalizedEvidence.reasons && product.personalizedEvidence.reasons.length > 0 ? (
-                  <div className="mb-3 px-2.5 py-1.5 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-start gap-1.5">
-                    <Sparkles className="h-3 w-3 text-indigo-600 dark:text-indigo-400 mt-0.5 flex-shrink-0" aria-hidden="true" />
-                    <p className="text-[11px] text-indigo-700 dark:text-indigo-300 line-clamp-1">
+                  <div className="mb-3 px-3 py-2 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-start gap-1.5">
+                    <Sparkles className="h-3 w-3 text-indigo-400 mt-0.5 flex-shrink-0" aria-hidden="true" />
+                    <p className="text-[11px] text-indigo-300 line-clamp-1 font-medium">
                       {product.personalizedEvidence.reasons[0].reason || product.personalizedEvidence.summary}
                     </p>
                   </div>
                 ) : isItemPersonalized && product.personalizedEvidence?.summary ? (
-                  <div className="mb-3 px-2.5 py-1.5 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-start gap-1.5">
-                    <Sparkles className="h-3 w-3 text-indigo-600 dark:text-indigo-400 mt-0.5 flex-shrink-0" aria-hidden="true" />
-                    <p className="text-[11px] text-indigo-700 dark:text-indigo-300 line-clamp-1">
+                  <div className="mb-3 px-3 py-2 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-start gap-1.5">
+                    <Sparkles className="h-3 w-3 text-indigo-400 mt-0.5 flex-shrink-0" aria-hidden="true" />
+                    <p className="text-[11px] text-indigo-300 line-clamp-1 font-medium">
                       {product.personalizedEvidence.summary}
                     </p>
                   </div>
                 ) : reasons.length > 0 ? (
                   /* Standard Discovery Reason (Factual Explainability) */
-                  <div className="mb-3 px-2.5 py-1.5 rounded-lg bg-[var(--color-surface-accent)] border border-[var(--color-border)] flex items-start gap-1.5">
-                    <HelpCircle className="h-3 w-3 text-emerald-600 dark:text-emerald-400 mt-0.5 flex-shrink-0" aria-hidden="true" />
+                  <div className="mb-3 px-3 py-2 rounded-xl bg-[var(--surface-accent)]/60 border border-[var(--border-subtle)] flex items-start gap-1.5">
+                    <HelpCircle className="h-3 w-3 text-cyan-400 mt-0.5 flex-shrink-0" aria-hidden="true" />
                     <p className="text-[11px] text-[var(--color-muted-foreground)] line-clamp-1">
                       {reasons[0]}
                     </p>
@@ -301,12 +298,12 @@ export const SearchResults: React.FC<SearchResultsProps> = React.memo(({
               </div>
 
               {/* Pricing & Call to Action */}
-              <div className="border-t border-[var(--color-border)] pt-4 flex items-center justify-between">
+              <div className="border-t border-[var(--border-subtle)] pt-4 flex items-center justify-between">
                 <div className="flex flex-col">
                   {lowest !== undefined && lowest > 0 ? (
                     <>
                       <span className="text-[9px] text-[var(--color-muted-foreground)] uppercase font-bold tracking-wider">Prices From</span>
-                      <span className="text-lg font-extrabold text-[var(--color-foreground)]">
+                      <span className="text-xl font-extrabold text-[var(--color-foreground)] font-mono">
                         {formatPrice(getDisplayPrice(lowest, currency), currency)}
                       </span>
                     </>
@@ -321,8 +318,8 @@ export const SearchResults: React.FC<SearchResultsProps> = React.memo(({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-medium text-[var(--color-muted-foreground)] group-hover:text-[var(--color-foreground)] transition-colors flex items-center gap-1">
-                    Compare <ArrowRight className="h-3 w-3 group-hover:translate-x-0.5 transition-transform" aria-hidden="true" />
+                  <span className="text-xs font-semibold text-cyan-400 group-hover:text-cyan-300 transition-colors flex items-center gap-1.5">
+                    Compare <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-1 transition-transform" aria-hidden="true" />
                   </span>
                 </div>
               </div>
@@ -335,7 +332,7 @@ export const SearchResults: React.FC<SearchResultsProps> = React.memo(({
       {totalPages > 1 && (
         <nav 
           aria-label="Search results pagination"
-          className="flex items-center justify-between border-t border-[var(--color-border)] pt-6 mt-2"
+          className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-6 mt-2"
         >
           <div className="text-xs text-[var(--color-muted-foreground)]">
             Showing Page <span className="font-semibold text-[var(--color-foreground)]">{page + 1}</span> of <span className="font-semibold text-[var(--color-foreground)]">{totalPages}</span> ({totalElements} total products)
@@ -347,7 +344,7 @@ export const SearchResults: React.FC<SearchResultsProps> = React.memo(({
               disabled={page === 0}
               onClick={() => onPageChange(page - 1)}
               aria-label="Go to previous page"
-              className="px-3 py-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] text-xs font-medium text-[var(--color-foreground)] hover:bg-[var(--color-surface-accent)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1 shadow-sm"
+              className="px-3.5 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] text-xs font-semibold text-[var(--color-foreground)] hover:border-cyan-400/40 hover:text-cyan-300 disabled:opacity-30 disabled:cursor-not-allowed transition-all flex items-center gap-1.5 shadow-glass backdrop-blur-md cursor-pointer"
             >
               <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" /> Prev
             </button>
@@ -357,7 +354,7 @@ export const SearchResults: React.FC<SearchResultsProps> = React.memo(({
               disabled={page >= totalPages - 1}
               onClick={() => onPageChange(page + 1)}
               aria-label="Go to next page"
-              className="px-3 py-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] text-xs font-medium text-[var(--color-foreground)] hover:bg-[var(--color-surface-accent)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1 shadow-sm"
+              className="px-3.5 py-2 rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] text-xs font-semibold text-[var(--color-foreground)] hover:border-cyan-400/40 hover:text-cyan-300 disabled:opacity-30 disabled:cursor-not-allowed transition-all flex items-center gap-1.5 shadow-glass backdrop-blur-md cursor-pointer"
             >
               Next <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>

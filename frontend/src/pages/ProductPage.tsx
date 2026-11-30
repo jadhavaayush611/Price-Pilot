@@ -10,6 +10,9 @@ import { useAuth } from '../context/AuthContext';
 import { PriceHistorySection } from '../components/PriceHistorySection';
 import { AlternativeList } from '../components/alternative/AlternativeList';
 import { ProductImage } from '../components/common/ProductImage';
+import { GlassPanel } from '../components/common/GlassPanel';
+import { MetricCard } from '../components/common/MetricCard';
+import { PredictiveForecastShell } from '../components/product/PredictiveForecastShell';
 import {
   normalizeProductOffers,
   formatOfferObservationTime,
@@ -65,6 +68,24 @@ export const ProductPage: React.FC = () => {
 
   const lowestPriceLocal = getDisplayPrice(lowestPriceUsd, currency);
   const highestPriceLocal = getDisplayPrice(highestPriceUsd, currency);
+
+  // Verified strictly positive finite price for forecast shell
+  const verifiedForecastPrice = (() => {
+    if (typeof lowestPriceLocal === 'number' && Number.isFinite(lowestPriceLocal) && lowestPriceLocal > 0) {
+      return lowestPriceLocal;
+    }
+    if (product?.prices && product.prices.length > 0) {
+      const firstPrice = product.prices[0].currentPrice;
+      if (typeof firstPrice === 'number' && Number.isFinite(firstPrice) && firstPrice > 0) {
+        const displayPrice = getDisplayPrice(firstPrice, currency);
+        if (typeof displayPrice === 'number' && Number.isFinite(displayPrice) && displayPrice > 0) {
+          return displayPrice;
+        }
+      }
+    }
+    return undefined;
+  })();
+
   const [isSaved, setIsSaved] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -500,18 +521,19 @@ export const ProductPage: React.FC = () => {
       </div>
 
       {/* Product Information */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-12 items-center border-b border-[var(--color-border)] pb-12">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-10 items-center border-b border-[var(--glass-border)] pb-12">
         {/* Left: Product Image */}
         <motion.div 
           variants={childVariants}
-          className="aspect-[4/3] rounded-2xl overflow-hidden bg-[var(--color-surface)] border border-[var(--color-border)] shadow-2xl relative group"
+          className="aspect-[4/3] rounded-3xl overflow-hidden bg-[var(--glass-bg)] border border-[var(--glass-border)] shadow-glass backdrop-blur-xl relative group p-6 flex items-center justify-center"
         >
-          <div className="absolute inset-0 bg-gradient-to-t from-black/25 to-transparent pointer-events-none z-10" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[var(--color-background)]/60 via-transparent to-transparent pointer-events-none z-10" />
+          <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/5 via-transparent to-cyan-500/5 pointer-events-none" />
           <ProductImage
             src={product.imageUrl}
             alt={product.name}
             category={product.category}
-            className="w-full h-full object-contain p-4 group-hover:scale-102 transition-transform duration-700"
+            className="w-full h-full object-contain p-2 group-hover:scale-105 transition-transform duration-700 filter drop-shadow-xl"
             containerClassName="w-full h-full"
             showFallbackText
             fallbackText={product.brand}
@@ -524,12 +546,12 @@ export const ProductPage: React.FC = () => {
           className="flex flex-col gap-6"
         >
           <div>
-            <div className="flex items-center gap-3">
-              <span className="px-2.5 py-1 rounded bg-[var(--color-surface-accent)] border border-[var(--color-border)] text-[10px] text-[var(--color-muted-foreground)] font-bold tracking-widest uppercase shadow-inner">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/25 text-[10px] font-mono text-cyan-400 font-bold tracking-widest uppercase shadow-inner">
                 {product.category}
               </span>
-              <span className="text-xs font-bold tracking-wider text-[var(--color-muted-foreground)] uppercase">
-                Brand: {product.brand}
+              <span className="text-xs font-mono font-bold tracking-wider text-[var(--color-muted-foreground)] uppercase">
+                Brand: <strong className="text-[var(--color-foreground)]">{product.brand}</strong>
               </span>
             </div>
 
@@ -540,48 +562,50 @@ export const ProductPage: React.FC = () => {
 
           {/* Price Summary & Intelligence Strip */}
           {normalizedOffers.length > 0 ? (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border)] shadow-xs">
-              <div className="flex flex-col">
-                <span className="text-[10px] text-[var(--color-muted-foreground)] uppercase font-bold tracking-wider mb-0.5">Best Price</span>
-                <span className="text-xl sm:text-2xl font-extrabold text-emerald-500 dark:text-emerald-400">
-                  {formatPrice(lowestPriceLocal, currency)}
-                </span>
-              </div>
-              <div className="flex flex-col">
-                <span className="text-[10px] text-[var(--color-muted-foreground)] uppercase font-bold tracking-wider mb-0.5">Market Range</span>
-                <span className="text-xs font-bold text-[var(--color-foreground)] mt-1 truncate">
-                  {formatPrice(lowestPriceLocal, currency)} - {formatPrice(highestPriceLocal, currency)}
-                </span>
-              </div>
-              <div className="flex flex-col">
-                <span className="text-[10px] text-[var(--color-muted-foreground)] uppercase font-bold tracking-wider mb-0.5">Intelligence</span>
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border uppercase ${
-                    analytics?.dealQuality === 'GOOD_DEAL'
-                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
-                      : analytics?.dealQuality === 'FAIR_PRICE'
-                      ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30'
-                      : 'bg-[var(--color-surface-accent)] text-[var(--color-muted-foreground)] border-[var(--color-border)]'
-                  }`}>
-                    {analytics?.dealQuality ? analytics.dealQuality.replace(/_/g, ' ') : 'VERIFIED'}
+            <GlassPanel variant="glow-cyan" className="p-4 sm:p-5">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div className="flex flex-col">
+                  <span className="text-[10px] text-[var(--color-muted-foreground)] uppercase font-mono font-bold tracking-wider mb-0.5">Best Price</span>
+                  <span className="text-2xl sm:text-3xl font-black font-mono text-cyan-400 dark:text-cyan-300 tracking-tight">
+                    {formatPrice(lowestPriceLocal, currency)}
                   </span>
-                  {analytics?.trend && (
-                    <span className="text-[10px] font-semibold text-[var(--color-muted-foreground)] flex items-center gap-0.5">
-                      {analytics.trend === 'FALLING' ? <TrendingDown size={11} className="text-emerald-500 dark:text-emerald-400" /> : analytics.trend === 'RISING' ? <TrendingUp size={11} className="text-rose-500 dark:text-rose-400" /> : null}
-                      {analytics.trend}
+                </div>
+                <div className="flex flex-col justify-center">
+                  <span className="text-[10px] text-[var(--color-muted-foreground)] uppercase font-mono font-bold tracking-wider mb-0.5">Market Range</span>
+                  <span className="text-xs font-bold font-mono text-[var(--color-foreground)] truncate">
+                    {formatPrice(lowestPriceLocal, currency)} - {formatPrice(highestPriceLocal, currency)}
+                  </span>
+                </div>
+                <div className="flex flex-col justify-center">
+                  <span className="text-[10px] text-[var(--color-muted-foreground)] uppercase font-mono font-bold tracking-wider mb-0.5">Intelligence</span>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border uppercase ${
+                      analytics?.dealQuality === 'GOOD_DEAL'
+                        ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                        : analytics?.dealQuality === 'FAIR_PRICE'
+                        ? 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30'
+                        : 'bg-[var(--glass-surface-accent)] text-[var(--color-muted-foreground)] border-[var(--glass-border)]'
+                    }`}>
+                      {analytics?.dealQuality ? analytics.dealQuality.replace(/_/g, ' ') : 'VERIFIED'}
                     </span>
-                  )}
+                    {analytics?.trend && (
+                      <span className="text-[10px] font-semibold text-[var(--color-muted-foreground)] flex items-center gap-0.5">
+                        {analytics.trend === 'FALLING' ? <TrendingDown size={11} className="text-emerald-400" /> : analytics.trend === 'RISING' ? <TrendingUp size={11} className="text-rose-400" /> : null}
+                        {analytics.trend}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="flex flex-col justify-center">
+                  <span className="text-[10px] text-[var(--color-muted-foreground)] uppercase font-mono font-bold tracking-wider mb-0.5">Availability</span>
+                  <span className="text-xs font-semibold text-[var(--color-foreground)]">
+                    {normalizedOffers.length} {normalizedOffers.length === 1 ? 'Offer' : 'Offers'} Available{isOffersFallback ? ' (Catalog Fallback)' : ''}
+                  </span>
                 </div>
               </div>
-              <div className="flex flex-col">
-                <span className="text-[10px] text-[var(--color-muted-foreground)] uppercase font-bold tracking-wider mb-0.5">Availability</span>
-                <span className="text-xs font-semibold text-[var(--color-foreground)] mt-1">
-                  {normalizedOffers.length} {normalizedOffers.length === 1 ? 'Offer' : 'Offers'} Available{isOffersFallback ? ' (Catalog Fallback)' : ''}
-                </span>
-              </div>
-            </div>
+            </GlassPanel>
           ) : (
-            <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-[var(--color-surface-accent)] border border-[var(--color-border)] text-xs text-[var(--color-muted-foreground)]">
+            <div className="flex items-center gap-2.5 p-3.5 rounded-2xl bg-[var(--glass-bg)] border border-[var(--glass-border)] text-xs text-[var(--color-muted-foreground)]">
               <AlertCircle className="h-4 w-4 shrink-0 text-[var(--color-muted-foreground)]" />
               <span>No active seller offers listed for this product at this time.</span>
             </div>
@@ -591,10 +615,10 @@ export const ProductPage: React.FC = () => {
           <div className="flex items-center gap-2.5 flex-wrap">
             <button
               onClick={handleOpenTrackingModal}
-              className={`flex items-center gap-1.5 min-h-[40px] px-4 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer active:scale-95 focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:outline-none ${
+              className={`flex items-center gap-1.5 min-h-[40px] px-4 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer active:scale-95 focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:outline-none ${
                 isTracking
-                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20'
-                  : 'bg-[var(--color-foreground)] hover:opacity-90 text-[var(--color-background)] border-transparent font-extrabold shadow-md'
+                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/25 shadow-[0_0_15px_rgba(16,185,129,0.2)]'
+                  : 'bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-extrabold shadow-[0_0_20px_rgba(6,182,212,0.3)] border-transparent'
               }`}
               title="Track Price & Get Notified"
             >
@@ -611,16 +635,16 @@ export const ProductPage: React.FC = () => {
                   navigate(`/product/${product.id}/alternatives`);
                 }
               }}
-              className="flex items-center gap-1.5 min-h-[40px] px-3.5 py-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-bold transition-all cursor-pointer active:scale-95 focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none"
+              className="flex items-center gap-1.5 min-h-[40px] px-3.5 py-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 text-xs font-bold transition-all cursor-pointer active:scale-95 focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none shadow-[0_0_12px_rgba(16,185,129,0.15)]"
               title="Discover qualified product alternatives"
             >
-              <Split className="h-4 w-4 text-emerald-500 dark:text-emerald-400" />
+              <Split className="h-4 w-4 text-emerald-400" />
               <span>Find Alternatives</span>
             </button>
 
             <button
               onClick={() => navigate(`/compare?ids=${product.id}`)}
-              className="flex items-center gap-1.5 min-h-[40px] px-3.5 py-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-accent)] hover:bg-[var(--color-surface)] text-[var(--color-foreground)] text-xs font-bold transition-all cursor-pointer active:scale-95 focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:outline-none"
+              className="flex items-center gap-1.5 min-h-[40px] px-3.5 py-2.5 rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] hover:bg-[var(--glass-surface-accent)] text-[var(--color-foreground)] text-xs font-bold transition-all cursor-pointer active:scale-95 focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:outline-none backdrop-blur-md"
               title="Compare with other products"
             >
               <Layers className="h-4 w-4 text-[var(--color-muted-foreground)]" />
@@ -635,20 +659,20 @@ export const ProductPage: React.FC = () => {
                 });
                 navigate(`/assistant?${params.toString()}`);
               }}
-              className="flex items-center gap-1.5 min-h-[40px] px-3.5 py-2.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 text-xs font-bold transition-all cursor-pointer active:scale-95 focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:outline-none"
+              className="flex items-center gap-1.5 min-h-[40px] px-3.5 py-2.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 text-xs font-bold transition-all cursor-pointer active:scale-95 focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:outline-none shadow-[0_0_12px_rgba(99,102,241,0.15)]"
               title="Ask Shopping Decision Assistant"
             >
-              <Bot className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
+              <Bot className="h-4 w-4 text-indigo-400" />
               <span>Ask AI</span>
             </button>
 
             <button
               onClick={handleToggleSave}
               disabled={saving}
-              className={`flex items-center justify-center min-h-[40px] min-w-[40px] p-2.5 rounded-xl border transition-all cursor-pointer active:scale-95 shrink-0 focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:outline-none ${
+              className={`flex items-center justify-center min-h-[40px] min-w-[40px] p-2.5 rounded-xl border transition-all cursor-pointer active:scale-95 shrink-0 focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:outline-none backdrop-blur-md ${
                 isSaved
-                  ? 'bg-rose-500/10 border-rose-500/30 text-rose-500 dark:text-rose-400 hover:bg-rose-500/20'
-                  : 'bg-[var(--color-surface-accent)] border-[var(--color-border)] text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:border-[var(--color-border)]'
+                  ? 'bg-rose-500/15 border-rose-500/40 text-rose-400 hover:bg-rose-500/25 shadow-[0_0_15px_rgba(244,63,94,0.2)]'
+                  : 'bg-[var(--glass-bg)] border-[var(--glass-border)] text-[var(--color-muted-foreground)] hover:text-rose-400 hover:border-rose-500/30'
               }`}
               title={isSaved ? "Remove from Saved" : "Save Product"}
               aria-label={isSaved ? "Remove from Saved" : "Save Product"}
@@ -658,7 +682,7 @@ export const ProductPage: React.FC = () => {
           </div>
 
           <div className="flex flex-col gap-2">
-            <h3 className="text-xs font-bold text-[var(--color-muted-foreground)] uppercase tracking-widest">Overview</h3>
+            <h3 className="text-xs font-mono font-bold text-[var(--color-muted-foreground)] uppercase tracking-widest">Overview</h3>
             <p className="text-sm text-[var(--color-muted-foreground)] leading-relaxed font-normal">
               {product.description}
             </p>
@@ -822,12 +846,13 @@ export const ProductPage: React.FC = () => {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.2 }}
-                className="overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl backdrop-blur-xl animate-fade-in"
+                className="animate-fade-in"
               >
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse min-w-[620px]">
-                    <thead>
-                      <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface-accent)] text-[10px] font-bold uppercase tracking-widest text-[var(--color-muted-foreground)]">
+                <GlassPanel variant="default" className="overflow-hidden p-0 border-[var(--glass-border)]">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse min-w-[620px]">
+                      <thead>
+                        <tr className="border-b border-[var(--glass-border)] bg-[var(--glass-surface-accent)]/80 text-[10px] font-mono font-bold uppercase tracking-widest text-[var(--color-muted-foreground)]">
                         <th scope="col" className="px-6 py-4.5">Seller</th>
                         <th scope="col" className="px-6 py-4.5">Listed Base Price</th>
                         <th scope="col" className="px-6 py-4.5">Savings &amp; Difference</th>
@@ -991,8 +1016,9 @@ export const ProductPage: React.FC = () => {
                      </tbody>
                    </table>
                  </div>
-               </motion.div>
-             )}
+               </GlassPanel>
+             </motion.div>
+           )}
            </AnimatePresence>
            <div className="flex items-center gap-2 mt-3 text-xs text-[var(--color-muted-foreground)]">
              <Info className="h-3.5 w-3.5 shrink-0 text-[var(--color-muted-foreground)]" />
@@ -1017,9 +1043,9 @@ export const ProductPage: React.FC = () => {
           variants={childVariants}
           className="flex flex-col gap-6"
         >
-          <div className="border-b border-[var(--color-border)] pb-5">
+          <div className="border-b border-[var(--glass-border)] pb-5">
             <h2 className="text-xl font-bold text-[var(--color-foreground)] tracking-tight flex items-center gap-2">
-              <Activity className="h-5 w-5 text-[var(--color-muted-foreground)]" />
+              <Activity className="h-5 w-5 text-cyan-400" />
               Product Interaction & Metrics
             </h2>
             <p className="text-xs text-[var(--color-muted-foreground)] mt-0.5">Catalog demand analytics and price trend indicators</p>
@@ -1028,50 +1054,43 @@ export const ProductPage: React.FC = () => {
           {analyticsLoading ? (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               {[1, 2, 3, 4].map(n => (
-                <div key={n} className="h-20 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] animate-pulse" />
+                <div key={n} className="h-24 rounded-2xl bg-[var(--glass-bg)] border border-[var(--glass-border)] animate-pulse" />
               ))}
             </div>
           ) : !analytics ? (
-            <div className="p-4 border border-[var(--color-border)] rounded-xl bg-[var(--color-surface)] text-center text-xs text-[var(--color-muted-foreground)]">
+            <div className="p-4 border border-[var(--glass-border)] rounded-2xl bg-[var(--glass-bg)] text-center text-xs text-[var(--color-muted-foreground)]">
               Analytics data is currently unavailable for this product.
             </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              {/* Views */}
-              <div className="p-4 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] flex items-center justify-between">
-                <div>
-                  <span className="text-[10px] text-[var(--color-muted-foreground)] uppercase font-bold tracking-wider block">Views</span>
-                  <span className="text-xl font-bold text-[var(--color-foreground)] font-mono">{analytics.viewCount}</span>
-                </div>
-                <Eye className="h-4 w-4 text-[var(--color-muted-foreground)]" />
-              </div>
-
-              {/* Saves */}
-              <div className="p-4 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] flex items-center justify-between">
-                <div>
-                  <span className="text-[10px] text-[var(--color-muted-foreground)] uppercase font-bold tracking-wider block">Saves</span>
-                  <span className="text-xl font-bold text-rose-500 dark:text-rose-400 font-mono">{analytics.saveCount}</span>
-                </div>
-                <Heart className="h-4 w-4 text-rose-500/80" />
-              </div>
-
-              {/* Watchlists */}
-              <div className="p-4 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] flex items-center justify-between">
-                <div>
-                  <span className="text-[10px] text-[var(--color-muted-foreground)] uppercase font-bold tracking-wider block">Watchlists</span>
-                  <span className="text-xl font-bold text-emerald-500 dark:text-emerald-400 font-mono">{analytics.watchlistCount}</span>
-                </div>
-                <Bell className="h-4 w-4 text-emerald-500/80" />
-              </div>
-
-              {/* Trending */}
-              <div className="p-4 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] flex items-center justify-between">
-                <div>
-                  <span className="text-[10px] text-[var(--color-muted-foreground)] uppercase font-bold tracking-wider block">Trending Score</span>
-                  <span className="text-xl font-bold text-amber-500 dark:text-amber-400 font-mono">{analytics.trendingScore}</span>
-                </div>
-                <Sparkles className="h-4 w-4 text-amber-500/80" />
-              </div>
+              <MetricCard
+                title="Catalog Views"
+                value={analytics.viewCount}
+                icon={Eye}
+                glow="none"
+                subtitle="Total impressions"
+              />
+              <MetricCard
+                title="User Saves"
+                value={analytics.saveCount}
+                icon={Heart}
+                glow="violet"
+                subtitle="Saved to collections"
+              />
+              <MetricCard
+                title="Active Watchlists"
+                value={analytics.watchlistCount}
+                icon={Bell}
+                glow="cyan"
+                subtitle="Price threshold alerts"
+              />
+              <MetricCard
+                title="Trending Score"
+                value={analytics.trendingScore}
+                icon={Sparkles}
+                glow="indigo"
+                subtitle="Algorithmic velocity"
+              />
             </div>
           )}
         </motion.div>
@@ -1080,77 +1099,86 @@ export const ProductPage: React.FC = () => {
       {product && analytics && (analytics.historicalMin !== undefined || analytics.purchaseSignal) && (
         <motion.div
           variants={childVariants}
-          className="w-full rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 shadow-xl backdrop-blur-xl mt-8 space-y-4 text-left"
+          className="mt-8"
         >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--color-border)] pb-4">
-            <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-                <Sparkles className="h-4 w-4" />
+          <GlassPanel variant="glow-indigo" className="p-6 space-y-4 text-left">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--glass-border)] pb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="h-9 w-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shadow-[0_0_12px_rgba(99,102,241,0.2)]">
+                  <Sparkles className="h-4.5 w-4.5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-[var(--color-foreground)] tracking-tight">Price Intelligence</h3>
+                  <p className="text-xs text-[var(--color-muted-foreground)]">Market valuation and purchase timing analysis</p>
+                </div>
               </div>
-              <div>
-                <h3 className="text-base font-bold text-[var(--color-foreground)] tracking-tight">Price Intelligence</h3>
-                <p className="text-xs text-[var(--color-muted-foreground)]">Market valuation and purchase timing analysis</p>
+
+              <div className="flex items-center gap-2">
+                {analytics.purchaseSignal && (
+                  <span className={`px-3 py-1 rounded-full text-xs font-mono font-bold uppercase tracking-wider border flex items-center gap-1.5 ${
+                    analytics.purchaseSignal === 'BUY_NOW'
+                      ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
+                      : analytics.purchaseSignal === 'GOOD_TIME'
+                      ? 'bg-teal-500/15 border-teal-500/30 text-teal-300 shadow-[0_0_12px_rgba(20,184,166,0.2)]'
+                      : analytics.purchaseSignal === 'WAIT'
+                      ? 'bg-amber-500/15 border-amber-500/30 text-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.2)]'
+                      : 'bg-[var(--glass-surface-accent)] border-[var(--glass-border)] text-[var(--color-muted-foreground)]'
+                  }`}>
+                    {analytics.purchaseSignal.replace(/_/g, ' ')}
+                  </span>
+                )}
+                <Link
+                  to={`/analytics/${product.id}`}
+                  className="text-xs font-semibold text-cyan-400 hover:text-cyan-300 px-3 py-1 rounded-xl bg-[var(--glass-surface-accent)] border border-[var(--glass-border)] hover:border-cyan-500/40 transition-colors shadow-xs"
+                >
+                  Full Analytics &rarr;
+                </Link>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              {analytics.purchaseSignal && (
-                <span className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider border flex items-center gap-1.5 ${
-                  analytics.purchaseSignal === 'BUY_NOW'
-                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-300'
-                    : analytics.purchaseSignal === 'GOOD_TIME'
-                    ? 'bg-teal-500/10 border-teal-500/30 text-teal-600 dark:text-teal-300'
-                    : analytics.purchaseSignal === 'WAIT'
-                    ? 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-300'
-                    : 'bg-[var(--color-surface-accent)] border-[var(--color-border)] text-[var(--color-muted-foreground)]'
-                }`}>
-                  {analytics.purchaseSignal.replace(/_/g, ' ')}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div className="bg-[var(--glass-bg)] border border-[var(--glass-border)] rounded-2xl p-3.5">
+                <span className="text-[11px] text-[var(--color-muted-foreground)] font-mono font-medium block">Current Best Price</span>
+                <span className="text-lg font-black font-mono text-[var(--color-foreground)]">
+                  {analytics?.currentPrice
+                    ? formatPrice(getDisplayPrice(analytics.currentPrice, currency), currency)
+                    : lowestPriceUsd > 0
+                    ? formatPrice(lowestPriceLocal, currency)
+                    : 'N/A'}
                 </span>
-              )}
-              <Link
-                to={`/analytics/${product.id}`}
-                className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:text-emerald-500 dark:hover:text-emerald-300 px-3 py-1 rounded-lg bg-[var(--color-surface-accent)] border border-[var(--color-border)] hover:border-[var(--color-border)] transition-colors"
-              >
-                Full Analytics &rarr;
-              </Link>
+              </div>
+              <div className="bg-[var(--glass-bg)] border border-[var(--glass-border)] rounded-2xl p-3.5">
+                <span className="text-[11px] text-[var(--color-muted-foreground)] font-mono font-medium block">Historical Average</span>
+                <span className="text-lg font-black font-mono text-indigo-400">
+                  {analytics.historicalAvg
+                    ? formatPrice(getDisplayPrice(analytics.historicalAvg, currency), currency)
+                    : 'N/A'}
+                </span>
+              </div>
+              <div className="bg-[var(--glass-bg)] border border-[var(--glass-border)] rounded-2xl p-3.5">
+                <span className="text-[11px] text-[var(--color-muted-foreground)] font-mono font-medium block">Historical Low</span>
+                <span className="text-lg font-black font-mono text-emerald-400">
+                  {analytics.historicalMin
+                    ? formatPrice(getDisplayPrice(analytics.historicalMin, currency), currency)
+                    : 'N/A'}
+                </span>
+              </div>
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="bg-[var(--color-surface-accent)] border border-[var(--color-border)] rounded-xl p-3">
-              <span className="text-[11px] text-[var(--color-muted-foreground)] font-medium block">Current Best Price</span>
-              <span className="text-lg font-bold font-mono text-[var(--color-foreground)]">
-                {analytics?.currentPrice
-                  ? formatPrice(getDisplayPrice(analytics.currentPrice, currency), currency)
-                  : lowestPriceUsd > 0
-                  ? formatPrice(lowestPriceLocal, currency)
-                  : 'N/A'}
-              </span>
-            </div>
-            <div className="bg-[var(--color-surface-accent)] border border-[var(--color-border)] rounded-xl p-3">
-              <span className="text-[11px] text-[var(--color-muted-foreground)] font-medium block">Historical Average</span>
-              <span className="text-lg font-bold font-mono text-indigo-500 dark:text-indigo-400">
-                {analytics.historicalAvg
-                  ? formatPrice(getDisplayPrice(analytics.historicalAvg, currency), currency)
-                  : 'N/A'}
-              </span>
-            </div>
-            <div className="bg-[var(--color-surface-accent)] border border-[var(--color-border)] rounded-xl p-3">
-              <span className="text-[11px] text-[var(--color-muted-foreground)] font-medium block">Historical Low</span>
-              <span className="text-lg font-bold font-mono text-emerald-500 dark:text-emerald-400">
-                {analytics.historicalMin
-                  ? formatPrice(getDisplayPrice(analytics.historicalMin, currency), currency)
-                  : 'N/A'}
-              </span>
-            </div>
-          </div>
-
-          {analytics.purchaseSignalReason && (
-            <p className="text-xs text-[var(--color-muted-foreground)] leading-relaxed italic bg-[var(--color-surface-accent)]/50 p-3 rounded-lg border border-[var(--color-border)]">
-              "{analytics.purchaseSignalReason}"
-            </p>
-          )}
+            {analytics.purchaseSignalReason && (
+              <p className="text-xs text-[var(--color-muted-foreground)] leading-relaxed italic bg-[var(--glass-bg)] p-3 rounded-xl border border-[var(--glass-border)]">
+                "{analytics.purchaseSignalReason}"
+              </p>
+            )}
+          </GlassPanel>
         </motion.div>
+      )}
+
+      {product && (
+        <PredictiveForecastShell
+          productName={product.name}
+          currentPriceFormatted={verifiedForecastPrice !== undefined ? formatPrice(verifiedForecastPrice, currency) : undefined}
+        />
       )}
 
       {product && (
@@ -1250,20 +1278,20 @@ export const ProductPage: React.FC = () => {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 10 }}
               transition={{ type: 'spring', duration: 0.3 }}
-              className="relative z-10 w-full max-w-md overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 shadow-2xl focus:outline-none"
+              className="relative z-10 w-full max-w-md overflow-hidden rounded-3xl border border-[var(--glass-border)] bg-[var(--glass-bg)] p-6 shadow-glass backdrop-blur-2xl focus:outline-none"
             >
               {/* Close button */}
               <button
                 type="button"
                 onClick={() => setIsTrackingModalOpen(false)}
                 aria-label="Close tracking modal"
-                className="absolute top-4 right-4 p-1.5 rounded-lg text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-[var(--color-surface-accent)] focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:outline-none transition-all cursor-pointer"
+                className="absolute top-4 right-4 p-1.5 rounded-lg text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-[var(--glass-surface-accent)] focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:outline-none transition-all cursor-pointer"
               >
                 <X className="h-4.5 w-4.5" />
               </button>
 
-              <div className="flex items-center gap-2 mb-4">
-                <div className="h-10 w-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-500 dark:text-emerald-400">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="h-10 w-10 rounded-2xl bg-cyan-500/10 border border-cyan-500/25 flex items-center justify-center text-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.2)]">
                   <Bell className="h-5 w-5" />
                 </div>
                 <div>
@@ -1276,14 +1304,14 @@ export const ProductPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="mb-4 p-3.5 rounded-xl bg-[var(--color-surface-accent)] border border-[var(--color-border)] flex items-center justify-between">
+              <div className="mb-4 p-3.5 rounded-2xl bg-[var(--glass-surface-accent)] border border-[var(--glass-border)] flex items-center justify-between">
                 <div className="flex flex-col">
-                  <span className="text-[9px] text-[var(--color-muted-foreground)] font-bold uppercase tracking-wider">Product</span>
+                  <span className="text-[9px] text-[var(--color-muted-foreground)] font-mono font-bold uppercase tracking-wider">Product</span>
                   <span className="text-xs font-semibold text-[var(--color-foreground)] line-clamp-1 mt-0.5">{product.name}</span>
                 </div>
                 <div className="flex flex-col text-right shrink-0">
-                  <span className="text-[9px] text-[var(--color-muted-foreground)] font-bold uppercase tracking-wider">Best Price</span>
-                  <span className="text-sm font-extrabold text-emerald-500 dark:text-emerald-400 mt-0.5">
+                  <span className="text-[9px] text-[var(--color-muted-foreground)] font-mono font-bold uppercase tracking-wider">Best Price</span>
+                  <span className="text-sm font-black font-mono text-cyan-400 mt-0.5">
                     {formatPrice(lowestPriceLocal || (product.prices?.[0] ? getDisplayPrice(product.prices[0].currentPrice, currency) : 0), currency)}
                   </span>
                 </div>
@@ -1291,11 +1319,11 @@ export const ProductPage: React.FC = () => {
 
               <form onSubmit={handleSaveTracking} className="flex flex-col gap-4">
                 <div className="flex flex-col gap-2">
-                  <label htmlFor="targetPrice" className="text-xs font-bold text-[var(--color-foreground)]">
+                  <label htmlFor="targetPrice" className="text-xs font-mono font-bold text-[var(--color-foreground)]">
                     Target Price ({CURRENCY_SYMBOLS[currency]})
                   </label>
                   <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-[var(--color-muted-foreground)] font-bold">
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-[var(--color-muted-foreground)] font-mono font-bold">
                       {CURRENCY_SYMBOLS[currency]}
                     </span>
                     <input
@@ -1306,14 +1334,14 @@ export const ProductPage: React.FC = () => {
                       placeholder="Enter target price"
                       value={targetPriceInput}
                       onChange={(e) => setTargetPriceInput(e.target.value)}
-                      className="w-full pl-8 pr-4 py-2.5 rounded-xl bg-[var(--color-surface-accent)] border border-[var(--color-border)] text-sm font-bold text-[var(--color-foreground)] placeholder-[var(--color-muted-foreground)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] transition-colors"
+                      className="w-full pl-8 pr-4 py-2.5 rounded-xl bg-[var(--glass-surface-accent)] border border-[var(--glass-border)] text-sm font-bold font-mono text-[var(--color-foreground)] placeholder-[var(--color-muted-foreground)] focus:outline-none focus:border-cyan-500/50 focus-visible:ring-2 focus-visible:ring-cyan-500/30 transition-all"
                     />
                   </div>
                 </div>
 
                 {/* Quick Discounts Suggestions */}
                 <div className="flex flex-col gap-2">
-                  <span className="text-[10px] font-bold text-[var(--color-muted-foreground)] uppercase tracking-wider">Quick Select Target</span>
+                  <span className="text-[10px] font-mono font-bold text-[var(--color-muted-foreground)] uppercase tracking-wider">Quick Select Target</span>
                   <div className="grid grid-cols-3 gap-2">
                     {[0.95, 0.9, 0.85].map((factor) => {
                       const best = lowestPriceLocal || (product.prices?.[0] ? getDisplayPrice(product.prices[0].currentPrice, currency) : 0);
@@ -1324,7 +1352,7 @@ export const ProductPage: React.FC = () => {
                           key={factor}
                           type="button"
                           onClick={() => setTargetPriceInput(discounted.toString())}
-                          className="px-2 py-1.5 rounded-lg border border-[var(--color-border)] hover:border-[var(--color-border)] bg-[var(--color-surface-accent)] hover:bg-[var(--color-surface)] text-[10px] font-bold text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:outline-none transition-all cursor-pointer text-center"
+                          className="px-2 py-1.5 rounded-xl border border-[var(--glass-border)] hover:border-cyan-500/40 bg-[var(--glass-surface-accent)] hover:bg-[var(--glass-border)]/40 text-[10px] font-mono font-bold text-[var(--color-muted-foreground)] hover:text-cyan-400 focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:outline-none transition-all cursor-pointer text-center"
                         >
                           {pct}% Off ({formatPrice(discounted, currency)})
                         </button>

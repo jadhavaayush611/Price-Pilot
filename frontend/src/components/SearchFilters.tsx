@@ -83,13 +83,13 @@ export const SearchFilters: React.FC<SearchFiltersProps> = React.memo(({
   return (
     <aside 
       aria-label="Product Search Filters"
-      className={className || "flex flex-col gap-6 p-5 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border)] backdrop-blur-xl sticky top-36 z-25 max-h-[calc(100vh-180px)] overflow-y-auto pr-3 shadow-sm"}
+      className={className || "flex flex-col gap-6 p-5 rounded-2xl bg-[var(--glass-bg)] border border-[var(--glass-border)] shadow-glass backdrop-blur-xl sticky top-36 z-25 max-h-[calc(100vh-180px)] overflow-y-auto pr-3"}
     >
       {/* Header */}
       {showTitle && (
-        <div className="flex items-center justify-between border-b border-[var(--color-border)] pb-3">
+        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
           <div className="flex items-center gap-2">
-            <SlidersHorizontal className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+            <SlidersHorizontal className="h-4 w-4 text-cyan-400" aria-hidden="true" />
             <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-foreground)]">Filters & Sort</span>
           </div>
           {hasActiveFilters && (
@@ -97,7 +97,7 @@ export const SearchFilters: React.FC<SearchFiltersProps> = React.memo(({
               type="button"
               onClick={onReset}
               aria-label="Reset all search filters"
-              className="flex items-center gap-1 text-[11px] font-semibold text-[var(--color-muted-foreground)] hover:text-emerald-500 focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:outline-none rounded-lg transition-colors cursor-pointer group"
+              className="flex items-center gap-1 text-[11px] font-semibold text-cyan-400 hover:text-cyan-300 focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:outline-none rounded-lg transition-colors cursor-pointer group"
             >
               <RotateCcw className="h-3 w-3 group-hover:rotate-[-45deg] transition-transform" aria-hidden="true" />
               Reset
@@ -109,7 +109,7 @@ export const SearchFilters: React.FC<SearchFiltersProps> = React.memo(({
       {/* Sort By Section */}
       <div className="flex flex-col gap-2.5">
         <label className="text-[11px] font-bold text-[var(--color-muted-foreground)] uppercase tracking-wider flex items-center gap-1.5">
-          <ArrowUpDown className="h-3.5 w-3.5 text-[var(--color-muted-foreground)]" aria-hidden="true" /> Sort Order
+          <ArrowUpDown className="h-3.5 w-3.5 text-cyan-400" aria-hidden="true" /> Sort Order
         </label>
         <div className="flex flex-col gap-1">
           {sortOptions.map((opt) => {
@@ -121,14 +121,14 @@ export const SearchFilters: React.FC<SearchFiltersProps> = React.memo(({
                 onClick={() => onSortChange(opt.value)}
                 className={`relative flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs font-medium transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:outline-none ${
                   isActive 
-                    ? 'bg-[var(--color-surface-accent)] text-emerald-600 dark:text-emerald-400 font-semibold border border-[var(--color-border)]'
-                    : 'text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-[var(--color-surface-accent)]/50'
+                    ? 'bg-cyan-500/15 text-cyan-300 font-semibold border border-cyan-500/30 shadow-xs'
+                    : 'text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-[var(--surface-accent)]/50'
                 }`}
               >
                 <span>{opt.label}</span>
                 {isActive && (
                   <motion.span layoutId={`${idPrefix}-activeSortTick`}>
-                    <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                    <Check className="h-3.5 w-3.5 text-cyan-400" aria-hidden="true" />
                   </motion.span>
                 )}
               </button>
@@ -138,9 +138,9 @@ export const SearchFilters: React.FC<SearchFiltersProps> = React.memo(({
       </div>
 
       {/* Price Range Filter */}
-      <div className="flex flex-col gap-2.5 border-t border-[var(--color-border)] pt-4">
+      <div className="flex flex-col gap-2.5 border-t border-[var(--border-subtle)] pt-4">
         <label className="text-[11px] font-bold text-[var(--color-muted-foreground)] uppercase tracking-wider flex items-center gap-1.5">
-          <DollarSign className="h-3.5 w-3.5 text-[var(--color-muted-foreground)]" aria-hidden="true" /> Price Range
+          <DollarSign className="h-3.5 w-3.5 text-indigo-400" aria-hidden="true" /> Price Range
         </label>
         <div className="grid grid-cols-2 gap-2">
           <div className="relative">
@@ -150,7 +150,7 @@ export const SearchFilters: React.FC<SearchFiltersProps> = React.memo(({
               value={minPrice}
               onChange={(e) => onMinPriceChange(e.target.value)}
               aria-label="Minimum price"
-              className="w-full px-2.5 py-1.5 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg text-xs text-[var(--color-foreground)] placeholder-[var(--color-muted-foreground)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus:border-transparent"
+              className="w-full px-3 py-2 bg-[var(--surface-input)] border border-[var(--border-subtle)] rounded-xl text-xs text-[var(--color-foreground)] placeholder-[var(--color-muted-foreground)] transition-all focus:outline-none focus:border-cyan-400 focus:shadow-glow-cyan/20 focus-visible:ring-1 focus-visible:ring-cyan-400"
             />
           </div>
           <div className="relative">
@@ -160,16 +160,16 @@ export const SearchFilters: React.FC<SearchFiltersProps> = React.memo(({
               value={maxPrice}
               onChange={(e) => onMaxPriceChange(e.target.value)}
               aria-label="Maximum price"
-              className="w-full px-2.5 py-1.5 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg text-xs text-[var(--color-foreground)] placeholder-[var(--color-muted-foreground)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus:border-transparent"
+              className="w-full px-3 py-2 bg-[var(--surface-input)] border border-[var(--border-subtle)] rounded-xl text-xs text-[var(--color-foreground)] placeholder-[var(--color-muted-foreground)] transition-all focus:outline-none focus:border-cyan-400 focus:shadow-glow-cyan/20 focus-visible:ring-1 focus-visible:ring-cyan-400"
             />
           </div>
         </div>
       </div>
 
       {/* Deal Quality Filter */}
-      <div className="flex flex-col gap-2.5 border-t border-[var(--color-border)] pt-4">
+      <div className="flex flex-col gap-2.5 border-t border-[var(--border-subtle)] pt-4">
         <label className="text-[11px] font-bold text-[var(--color-muted-foreground)] uppercase tracking-wider flex items-center gap-1.5">
-          <Sparkles className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" /> Deal Quality
+          <Sparkles className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" /> Deal Quality
         </label>
         <div className="flex flex-col gap-1">
           {dealOptions.map((d) => {
@@ -179,14 +179,14 @@ export const SearchFilters: React.FC<SearchFiltersProps> = React.memo(({
                 type="button"
                 key={d.value}
                 onClick={() => onDealQualityChange(d.value)}
-                className={`flex items-center justify-between px-3 py-1.5 rounded-lg text-left text-xs font-medium transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:outline-none ${
+                className={`flex items-center justify-between px-3 py-1.5 rounded-xl text-left text-xs font-medium transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:outline-none ${
                   isActive
-                    ? 'bg-[var(--color-surface-accent)] text-amber-600 dark:text-amber-300 font-semibold border border-[var(--color-border)]'
-                    : 'text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-[var(--color-surface-accent)]/50'
+                    ? 'bg-amber-500/15 text-amber-300 font-semibold border border-amber-500/30'
+                    : 'text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-[var(--surface-accent)]/50'
                 }`}
               >
                 <span>{d.label}</span>
-                {isActive && <Check className="h-3.5 w-3.5 text-amber-600 dark:text-amber-300" aria-hidden="true" />}
+                {isActive && <Check className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />}
               </button>
             );
           })}
@@ -194,9 +194,9 @@ export const SearchFilters: React.FC<SearchFiltersProps> = React.memo(({
       </div>
 
       {/* In Stock Only Toggle */}
-      <div className="flex items-center justify-between border-t border-[var(--color-border)] pt-4">
+      <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-4">
         <span className="text-xs font-medium text-[var(--color-foreground)] flex items-center gap-1.5">
-          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
           In Stock Only
         </span>
         <label className="relative inline-flex items-center cursor-pointer">
@@ -207,27 +207,27 @@ export const SearchFilters: React.FC<SearchFiltersProps> = React.memo(({
             className="sr-only peer"
             aria-label="Show in-stock items only"
           />
-          <div className="w-9 h-5 bg-[var(--color-surface-accent)] border border-[var(--color-border)] peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--color-ring)] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
+          <div className="w-9 h-5 bg-[var(--surface-accent)] border border-[var(--border-subtle)] peer-focus-visible:ring-2 peer-focus-visible:ring-cyan-400 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-cyan-500 shadow-inner"></div>
         </label>
       </div>
 
       {/* Filter Category Section */}
-      <div className="flex flex-col gap-2.5 border-t border-[var(--color-border)] pt-4">
+      <div className="flex flex-col gap-2.5 border-t border-[var(--border-subtle)] pt-4">
         <label className="text-[11px] font-bold text-[var(--color-muted-foreground)] uppercase tracking-wider flex items-center gap-1.5">
-          <Layers className="h-3.5 w-3.5 text-[var(--color-muted-foreground)]" aria-hidden="true" /> Category
+          <Layers className="h-3.5 w-3.5 text-indigo-400" aria-hidden="true" /> Category
         </label>
         <div className="flex flex-col gap-1 max-h-[160px] overflow-y-auto pr-1">
           <button
             type="button"
             onClick={() => onCategoryChange('All')}
-            className={`flex items-center justify-between px-3 py-1.5 rounded-lg text-left text-xs font-medium transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:outline-none ${
+            className={`flex items-center justify-between px-3 py-1.5 rounded-xl text-left text-xs font-medium transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:outline-none ${
               selectedCategory === 'All'
-                ? 'bg-[var(--color-surface-accent)] text-[var(--color-foreground)] font-semibold border border-[var(--color-border)]'
-                : 'text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-[var(--color-surface-accent)]/50'
+                ? 'bg-indigo-500/15 text-indigo-300 font-semibold border border-indigo-500/30'
+                : 'text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-[var(--surface-accent)]/50'
             }`}
           >
             All Categories
-            {selectedCategory === 'All' && <Check className="h-3.5 w-3.5 text-[var(--color-foreground)]" aria-hidden="true" />}
+            {selectedCategory === 'All' && <Check className="h-3.5 w-3.5 text-indigo-400" aria-hidden="true" />}
           </button>
           
           {categories.map((cat) => {
@@ -237,14 +237,14 @@ export const SearchFilters: React.FC<SearchFiltersProps> = React.memo(({
                 type="button"
                 key={cat}
                 onClick={() => onCategoryChange(cat)}
-                className={`flex items-center justify-between px-3 py-1.5 rounded-lg text-left text-xs font-medium transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:outline-none ${
+                className={`flex items-center justify-between px-3 py-1.5 rounded-xl text-left text-xs font-medium transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:outline-none ${
                   isActive
-                    ? 'bg-[var(--color-surface-accent)] text-[var(--color-foreground)] font-semibold border border-[var(--color-border)]'
-                    : 'text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-[var(--color-surface-accent)]/50'
+                    ? 'bg-indigo-500/15 text-indigo-300 font-semibold border border-indigo-500/30'
+                    : 'text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-[var(--surface-accent)]/50'
                 }`}
               >
                 <span className="truncate">{cat}</span>
-                {isActive && <Check className="h-3.5 w-3.5 text-[var(--color-foreground)]" aria-hidden="true" />}
+                {isActive && <Check className="h-3.5 w-3.5 text-indigo-400" aria-hidden="true" />}
               </button>
             );
           })}
@@ -252,22 +252,22 @@ export const SearchFilters: React.FC<SearchFiltersProps> = React.memo(({
       </div>
 
       {/* Filter Brand Section */}
-      <div className="flex flex-col gap-2.5 border-t border-[var(--color-border)] pt-4">
+      <div className="flex flex-col gap-2.5 border-t border-[var(--border-subtle)] pt-4">
         <label className="text-[11px] font-bold text-[var(--color-muted-foreground)] uppercase tracking-wider flex items-center gap-1.5">
-          <Tag className="h-3.5 w-3.5 text-[var(--color-muted-foreground)]" aria-hidden="true" /> Brand
+          <Tag className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" /> Brand
         </label>
         <div className="flex flex-col gap-1 max-h-[160px] overflow-y-auto pr-1">
           <button
             type="button"
             onClick={() => onBrandChange('All')}
-            className={`flex items-center justify-between px-3 py-1.5 rounded-lg text-left text-xs font-medium transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:outline-none ${
+            className={`flex items-center justify-between px-3 py-1.5 rounded-xl text-left text-xs font-medium transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:outline-none ${
               selectedBrand === 'All'
-                ? 'bg-[var(--color-surface-accent)] text-[var(--color-foreground)] font-semibold border border-[var(--color-border)]'
-                : 'text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-[var(--color-surface-accent)]/50'
+                ? 'bg-violet-500/15 text-violet-300 font-semibold border border-violet-500/30'
+                : 'text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-[var(--surface-accent)]/50'
             }`}
           >
             All Brands
-            {selectedBrand === 'All' && <Check className="h-3.5 w-3.5 text-[var(--color-foreground)]" aria-hidden="true" />}
+            {selectedBrand === 'All' && <Check className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />}
           </button>
           
           {brands.map((brand) => {
@@ -277,14 +277,14 @@ export const SearchFilters: React.FC<SearchFiltersProps> = React.memo(({
                 type="button"
                 key={brand}
                 onClick={() => onBrandChange(brand)}
-                className={`flex items-center justify-between px-3 py-1.5 rounded-lg text-left text-xs font-medium transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:outline-none ${
+                className={`flex items-center justify-between px-3 py-1.5 rounded-xl text-left text-xs font-medium transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] focus-visible:outline-none ${
                   isActive
-                    ? 'bg-[var(--color-surface-accent)] text-[var(--color-foreground)] font-semibold border border-[var(--color-border)]'
-                    : 'text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-[var(--color-surface-accent)]/50'
+                    ? 'bg-violet-500/15 text-violet-300 font-semibold border border-violet-500/30'
+                    : 'text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-[var(--surface-accent)]/50'
                 }`}
               >
                 <span className="truncate">{brand}</span>
-                {isActive && <Check className="h-3.5 w-3.5 text-[var(--color-foreground)]" aria-hidden="true" />}
+                {isActive && <Check className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />}
               </button>
             );
           })}

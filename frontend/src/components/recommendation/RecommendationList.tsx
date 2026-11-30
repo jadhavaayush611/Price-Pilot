@@ -2,6 +2,7 @@ import React from 'react';
 import type { RecommendationResponse } from '../../types';
 import { RecommendationCard } from './RecommendationCard';
 import { RecommendationSkeleton } from './RecommendationSkeleton';
+import { GlassPanel } from '../common/GlassPanel';
 import { Sparkles, ShieldCheck, UserCheck } from 'lucide-react';
 
 export interface RecommendationListProps {
@@ -25,13 +26,13 @@ export const RecommendationList: React.FC<RecommendationListProps> = ({
 
   if (error) {
     return (
-      <div role="alert" className="p-8 text-center bg-red-950/20 border border-red-900/50 rounded-2xl text-red-400 text-sm space-y-3">
+      <div role="alert" className="p-8 text-center bg-rose-500/10 border border-rose-500/30 rounded-3xl text-rose-400 text-sm space-y-3 backdrop-blur-xl">
         <p>{error}</p>
         {onRetry && (
           <button
             type="button"
             onClick={onRetry}
-            className="px-4 py-1.5 text-xs font-semibold text-white bg-red-900/40 hover:bg-red-800/60 border border-red-700/50 rounded-lg transition-colors cursor-pointer"
+            className="px-4 py-1.5 text-xs font-bold text-white bg-rose-500/30 hover:bg-rose-500/40 border border-rose-500/40 rounded-xl transition-colors cursor-pointer"
           >
             Retry
           </button>
@@ -42,11 +43,11 @@ export const RecommendationList: React.FC<RecommendationListProps> = ({
 
   if (!recommendations || !recommendations.recommendedProducts || recommendations.recommendedProducts.length === 0) {
     return (
-      <div className="p-8 text-center bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl text-[var(--color-muted-foreground)] text-sm">
+      <GlassPanel className="p-8 text-center text-[var(--color-muted-foreground)] text-sm">
         {isPersonalized
           ? 'No personalized product recommendations found matching your criteria.'
           : 'No intelligence recommendations available for this product.'}
-      </div>
+      </GlassPanel>
     );
   }
 
@@ -71,11 +72,14 @@ export const RecommendationList: React.FC<RecommendationListProps> = ({
     <section aria-label={isPersonalized ? "Personalized Product Recommendations" : "Shopping Intelligence Recommendations"} className="space-y-6">
       {/* Pipeline explanation banner */}
       {recommendations.explanation && (
-        <div className="bg-[var(--color-surface)] border border-[var(--color-border)] p-4 rounded-2xl flex items-start gap-3 shadow-sm">
+        <GlassPanel
+          variant={isPersonalized ? "glow-indigo" : "glow-cyan"}
+          className="p-4 flex items-start gap-3"
+        >
           {isPersonalized ? (
-            <UserCheck className="w-5 h-5 text-indigo-600 dark:text-indigo-400 mt-0.5 shrink-0" />
+            <UserCheck className="w-5 h-5 text-indigo-400 mt-0.5 shrink-0" />
           ) : (
-            <Sparkles className="w-5 h-5 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
+            <Sparkles className="w-5 h-5 text-cyan-400 mt-0.5 shrink-0" />
           )}
           <div className="space-y-1 text-xs flex-1">
             <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -84,14 +88,14 @@ export const RecommendationList: React.FC<RecommendationListProps> = ({
               </span>
               {recommendations.confidence !== undefined && (
                 <span className="text-[11px] text-[var(--color-muted-foreground)] flex items-center gap-1 font-mono">
-                  <ShieldCheck className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                  <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" />
                   Confidence: {Math.round(recommendations.confidence * 100)}%
                 </span>
               )}
             </div>
             <p className="text-[var(--color-muted-foreground)] leading-relaxed">{recommendations.explanation}</p>
           </div>
-        </div>
+        </GlassPanel>
       )}
 
       {/* Grid */}
