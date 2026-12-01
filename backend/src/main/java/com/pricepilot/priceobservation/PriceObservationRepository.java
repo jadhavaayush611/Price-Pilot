@@ -33,12 +33,43 @@ public interface PriceObservationRepository extends JpaRepository<PriceObservati
     boolean existsByIdempotencyKey(String idempotencyKey);
 
     /**
-     * Retrieves all observations for a product ordered by observation timestamp descending.
+     * Diagnostic-only query retrieving all observations (including SIMULATED and UNVERIFIED)
+     * for a product ordered by observation timestamp descending.
+     * <p>
+     * <strong>ADR-17 Restriction:</strong> MUST NOT be used for analytical forecasting,
+     * training, calibration, observation count N, or residual count M_h.
      *
      * @param productId product UUID.
-     * @return list of observations.
+     * @return list of all observations for diagnostic inspection.
      */
     List<PriceObservationEntity> findByProductIdOrderByObservedAtDesc(UUID productId);
+
+    /**
+     * Counts eligible genuine observations for a product per ADR-17.
+     * Simulated and unverified records contribute 0.
+     *
+     * @param productId product UUID.
+     * @return eligible observation count N.
+     */
+    @Query("SELECT COUNT(o) FROM PriceObservationEntity o " +
+            "WHERE o.product.id = :productId " +
+            "  AND o.provenanceType != 'SIMULATED' " +
+            "  AND o.verificationStatus = 'VERIFIED'")
+    long countEligibleObservationsForProduct(@Param("productId") UUID productId);
+
+    /**
+     * Retrieves eligible genuine observations for baseline comparison (excluding SIMULATED, requiring VERIFIED),
+     * matching the exact seller (or NULL seller when sellerId is null), ordered newest-first.
+     */
+    @Query("SELECT o FROM PriceObservationEntity o " +
+            "WHERE o.product.id = :productId " +
+            "  AND ((:sellerId IS NULL AND o.seller IS NULL) OR (:sellerId IS NOT NULL AND o.seller.id = :sellerId)) " +
+            "  AND o.provenanceType != 'SIMULATED' " +
+            "  AND o.verificationStatus = 'VERIFIED' " +
+            "ORDER BY o.observedAt DESC, o.createdAt DESC, o.id DESC")
+    List<PriceObservationEntity> findEligibleBaselinesForProductAndSeller(
+            @Param("productId") UUID productId,
+            @Param("sellerId") UUID sellerId);
 
     /**
      * Retrieves all eligible genuine observations for production forecasting per ADR-17.
