@@ -86,4 +86,24 @@ public interface PriceObservationRepository extends JpaRepository<PriceObservati
             "  AND o.verificationStatus = 'VERIFIED' " +
             "ORDER BY o.observedAt ASC, o.createdAt DESC, o.id DESC")
     List<PriceObservationEntity> findEligibleObservationsForProduct(@Param("productId") UUID productId);
+
+    /**
+     * Retrieves all eligible genuine observations for a specific product and seller per ADR-17.
+     * Strictly excludes simulated records, requires VERIFIED status, and filters to the exact sellerId.
+     * Resolves multiple same-second observations deterministically using:
+     * ORDER BY observedAt ASC, createdAt DESC, id DESC
+     *
+     * @param productId product UUID.
+     * @param sellerId  seller UUID.
+     * @return chronologically ordered list of eligible genuine observations for that seller.
+     */
+    @Query("SELECT o FROM PriceObservationEntity o " +
+            "WHERE o.product.id = :productId " +
+            "  AND o.seller.id = :sellerId " +
+            "  AND o.provenanceType != 'SIMULATED' " +
+            "  AND o.verificationStatus = 'VERIFIED' " +
+            "ORDER BY o.observedAt ASC, o.createdAt DESC, o.id DESC")
+    List<PriceObservationEntity> findEligibleObservationsForProductAndSeller(
+            @Param("productId") UUID productId,
+            @Param("sellerId") UUID sellerId);
 }
