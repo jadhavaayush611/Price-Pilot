@@ -106,4 +106,34 @@ public interface PriceObservationRepository extends JpaRepository<PriceObservati
     List<PriceObservationEntity> findEligibleObservationsForProductAndSeller(
             @Param("productId") UUID productId,
             @Param("sellerId") UUID sellerId);
+
+    /**
+     * Retrieves ADR-17 eligible observations for a product up to {@code asOf} (inclusive)
+     * for leakage-safe historical walk-forward evaluation.
+     */
+    @Query("SELECT o FROM PriceObservationEntity o " +
+            "WHERE o.product.id = :productId " +
+            "  AND o.observedAt <= :asOf " +
+            "  AND o.provenanceType != 'SIMULATED' " +
+            "  AND o.verificationStatus = 'VERIFIED' " +
+            "ORDER BY o.observedAt ASC, o.createdAt DESC, o.id DESC")
+    List<PriceObservationEntity> findEligibleObservationsForProductAsOf(
+            @Param("productId") UUID productId,
+            @Param("asOf") java.time.Instant asOf);
+
+    /**
+     * Retrieves ADR-17 eligible observations for a product and seller up to {@code asOf} (inclusive)
+     * for leakage-safe historical walk-forward evaluation.
+     */
+    @Query("SELECT o FROM PriceObservationEntity o " +
+            "WHERE o.product.id = :productId " +
+            "  AND o.seller.id = :sellerId " +
+            "  AND o.observedAt <= :asOf " +
+            "  AND o.provenanceType != 'SIMULATED' " +
+            "  AND o.verificationStatus = 'VERIFIED' " +
+            "ORDER BY o.observedAt ASC, o.createdAt DESC, o.id DESC")
+    List<PriceObservationEntity> findEligibleObservationsForProductAndSellerAsOf(
+            @Param("productId") UUID productId,
+            @Param("sellerId") UUID sellerId,
+            @Param("asOf") java.time.Instant asOf);
 }

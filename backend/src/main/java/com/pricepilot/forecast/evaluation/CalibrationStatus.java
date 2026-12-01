@@ -1,0 +1,17 @@
+package com.pricepilot.forecast.evaluation;
+
+/**
+ * Calibration and release-gate status values defined by ADR-05.
+ */
+public enum CalibrationStatus {
+    CALIBRATED,
+    PROVISIONAL_PARAMETRIC,
+    INSUFFICIENT_CALIBRATION_DATA,
+    UNCALIBRATED,
+    UNCALIBRATED_DIAGNOSTIC_FAILURE,
+    UNCALIBRATED_SAMPLE_SIZE,
+    UNCALIBRATED_SPARSE_BINS,
+    UNCALIBRATED_ZERO_VARIANCE,
+    UNCALIBRATED_METRIC_FAILURE,
+    UNCALIBRATED_DISTRIBUTION_SHIFT
+}
