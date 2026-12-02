@@ -79,6 +79,13 @@ public class PriceObservationEntity {
     @Column(name = "verification_status", nullable = false, length = 30)
     private String verificationStatus;
 
+    /**
+     * Authoritative market-region attribution (V1.27): 'US', 'IN', 'GLOBAL', or NULL (unknown/legacy).
+     * Never inferred from currency, seller name, or user preferences.
+     */
+    @Column(name = "market_region", length = 16)
+    private String marketRegion;
+
     @Column(name = "idempotency_key", nullable = false, unique = true, length = 64)
     private String idempotencyKey;
 
@@ -96,6 +103,15 @@ public class PriceObservationEntity {
             this.canonicalCurrency = "USD";
         } else if (!"USD".equals(this.canonicalCurrency)) {
             throw new IllegalArgumentException("canonicalCurrency must be strictly 'USD' per ADR-02 invariant, but was: " + this.canonicalCurrency);
+        }
+
+        // Enforce authoritative marketRegion invariant (V1.27): NULL or US/IN/GLOBAL only
+        if (this.marketRegion != null) {
+            if (!"US".equals(this.marketRegion)
+                    && !"IN".equals(this.marketRegion)
+                    && !"GLOBAL".equals(this.marketRegion)) {
+                throw new IllegalArgumentException("marketRegion must be NULL, 'US', 'IN', or 'GLOBAL', but was: " + this.marketRegion);
+            }
         }
 
         // Enforce strict second-level UTC precision on timestamps (ADR-01)

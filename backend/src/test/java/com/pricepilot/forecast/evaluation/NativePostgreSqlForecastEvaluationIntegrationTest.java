@@ -73,6 +73,7 @@ public class NativePostgreSqlForecastEvaluationIntegrationTest {
         Flyway flyway = Flyway.configure()
                 .dataSource(dataSource)
                 .locations("classpath:db/migration")
+                .target("1.23")
                 .load();
         MigrateResult result = flyway.migrate();
         assertTrue(result.success);

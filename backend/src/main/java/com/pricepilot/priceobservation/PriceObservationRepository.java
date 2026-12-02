@@ -136,4 +136,21 @@ public interface PriceObservationRepository extends JpaRepository<PriceObservati
             @Param("productId") UUID productId,
             @Param("sellerId") UUID sellerId,
             @Param("asOf") java.time.Instant asOf);
+
+    /**
+     * Retrieves ADR-17 eligible observations for a canonical product category and authoritative
+     * market region up to {@code asOf} for empirical seasonality estimation (WU-06 / V1.27).
+     * Observations with NULL/unknown {@code marketRegion} are strictly excluded.
+     */
+    @Query("SELECT o FROM PriceObservationEntity o " +
+            "WHERE LOWER(TRIM(o.product.category)) = LOWER(TRIM(:category)) " +
+            "  AND o.marketRegion = :marketRegion " +
+            "  AND o.observedAt <= :asOf " +
+            "  AND o.provenanceType != 'SIMULATED' " +
+            "  AND o.verificationStatus = 'VERIFIED' " +
+            "ORDER BY o.observedAt ASC, o.createdAt DESC, o.id DESC")
+    List<PriceObservationEntity> findEligibleObservationsForCategoryAndRegionAsOf(
+            @Param("category") String category,
+            @Param("marketRegion") String marketRegion,
+            @Param("asOf") java.time.Instant asOf);
 }
