@@ -66,6 +66,7 @@ public class NativePostgreSqlSeasonalityIntegrationTest {
         Flyway flyway = Flyway.configure()
                 .dataSource(dataSource)
                 .locations("classpath:db/migration")
+                .target("1.24")
                 .outOfOrder(false)
                 .load();
         MigrateResult result = flyway.migrate();
