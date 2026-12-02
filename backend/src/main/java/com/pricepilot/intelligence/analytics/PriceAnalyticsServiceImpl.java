@@ -2,22 +2,31 @@ package com.pricepilot.intelligence.analytics;
 
 import com.pricepilot.analytics.ProductAnalyticsService;
 import com.pricepilot.analytics.dto.ProductAnalyticsResponseDTO;
+import com.pricepilot.forecast.evaluation.ForecastEvaluationHarness;
+import com.pricepilot.forecast.evaluation.HorizonEvaluationResult;
 import com.pricepilot.intelligence.analytics.engine.AdvancedPriceAnalyticsEngine;
+import com.pricepilot.intelligence.analytics.engine.PurchaseSignalGenerator;
 import com.pricepilot.intelligence.analytics.model.RawPriceObservation;
 import com.pricepilot.pricehistory.PriceHistoryEntity;
 import com.pricepilot.pricehistory.PriceHistoryRepository;
+import com.pricepilot.priceobservation.PriceObservationEntity;
+import com.pricepilot.priceobservation.PriceObservationRepository;
 import com.pricepilot.product.ProductService;
 import com.pricepilot.product.dto.ProductResponseDTO;
+import com.pricepilot.simulation.PriceSimulationEngine;
+import com.pricepilot.simulation.SimulationResult;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,11 +40,15 @@ import java.util.UUID;
 public class PriceAnalyticsServiceImpl implements PriceAnalyticsService {
 
     private static final Logger log = LoggerFactory.getLogger(PriceAnalyticsServiceImpl.class);
+    private static final int DEFAULT_HORIZON_DAYS = 7;
 
     private final ProductAnalyticsService coreProductAnalyticsService;
     private final ProductService productService;
     private final PriceHistoryRepository priceHistoryRepository;
     private final AdvancedPriceAnalyticsEngine priceAnalyticsEngine;
+    private final PriceObservationRepository priceObservationRepository;
+    private final PriceSimulationEngine priceSimulationEngine;
+    private final PurchaseSignalGenerator purchaseSignalGenerator;
     private final MeterRegistry meterRegistry;
 
     private final Counter requestCounter;
@@ -48,10 +61,27 @@ public class PriceAnalyticsServiceImpl implements PriceAnalyticsService {
             PriceHistoryRepository priceHistoryRepository,
             AdvancedPriceAnalyticsEngine priceAnalyticsEngine,
             MeterRegistry meterRegistry) {
+        this(coreProductAnalyticsService, productService, priceHistoryRepository, priceAnalyticsEngine,
+                null, null, null, meterRegistry);
+    }
+
+    @Autowired
+    public PriceAnalyticsServiceImpl(
+            ProductAnalyticsService coreProductAnalyticsService,
+            ProductService productService,
+            PriceHistoryRepository priceHistoryRepository,
+            AdvancedPriceAnalyticsEngine priceAnalyticsEngine,
+            PriceObservationRepository priceObservationRepository,
+            PriceSimulationEngine priceSimulationEngine,
+            PurchaseSignalGenerator purchaseSignalGenerator,
+            MeterRegistry meterRegistry) {
         this.coreProductAnalyticsService = coreProductAnalyticsService;
         this.productService = productService;
         this.priceHistoryRepository = priceHistoryRepository;
         this.priceAnalyticsEngine = priceAnalyticsEngine;
+        this.priceObservationRepository = priceObservationRepository;
+        this.priceSimulationEngine = priceSimulationEngine;
+        this.purchaseSignalGenerator = purchaseSignalGenerator;
         this.meterRegistry = meterRegistry;
 
         this.requestCounter = Counter.builder("pricepilot.analytics.requests.total")
@@ -118,6 +148,37 @@ public class PriceAnalyticsServiceImpl implements PriceAnalyticsService {
             // 5. Execute analytics pipeline
             AdvancedPriceAnalyticsEngine.AnalysisResult analysis = priceAnalyticsEngine.analyze(currentPrice, rawObservations);
 
+            // 5b. Wire genuine ADR-17 observation evaluation -> PriceSimulationEngine -> expanded TimingDecision
+            PurchaseSignalGenerator.TimingDecision timingDecision = analysis.timingDecision();
+            if (priceObservationRepository != null && priceSimulationEngine != null && purchaseSignalGenerator != null) {
+                Instant asOf = Instant.now();
+                List<PriceObservationEntity> eligibleObservations =
+                        priceObservationRepository.findEligibleObservationsForProductAsOf(productId, asOf);
+                int distinctUtcDays = PriceSimulationEngine.countEligibleDistinctUtcDates(eligibleObservations);
+                PurchaseSignalGenerator.ForecastEligibility eligibility =
+                        PurchaseSignalGenerator.classifyForecastEligibility(distinctUtcDays);
+                SimulationResult simulation = null;
+                if (eligibility != PurchaseSignalGenerator.ForecastEligibility.INSUFFICIENT_DATA) {
+                    HorizonEvaluationResult evalResult = ForecastEvaluationHarness.evaluateHorizon(
+                            productId, null, DEFAULT_HORIZON_DAYS, eligibleObservations, asOf);
+                    simulation = priceSimulationEngine.simulate(evalResult);
+                }
+                timingDecision = purchaseSignalGenerator.generateTimingDecision(
+                        analysis.statistics(),
+                        analysis.trend().trend(),
+                        analysis.trend().percentageChange(),
+                        analysis.volatility().classification(),
+                        analysis.volatility().value(),
+                        analysis.position().classification(),
+                        analysis.position().score(),
+                        eligibility,
+                        distinctUtcDays,
+                        simulation,
+                        null,
+                        null
+                );
+            }
+
             // 6. Metrics & logging
             if (analysis.statistics().getObservationCount() < 2) {
                 insufficientDataCounter.increment();
@@ -151,6 +212,7 @@ public class PriceAnalyticsServiceImpl implements PriceAnalyticsService {
                     .dealQuality(analysis.position().classification())
                     .purchaseSignal(analysis.signal().signal())
                     .purchaseSignalReason(analysis.signal().reason())
+                    .timingDecision(timingDecision)
                     .supportingEvidence(analysis.signal().evidence())
                     .observationCount(analysis.statistics().getObservationCount())
                     .historicalLowDistance(analysis.statistics().getHistoricalLowDistance())

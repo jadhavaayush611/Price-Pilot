@@ -43,8 +43,20 @@ public class AdvancedPriceAnalyticsEngine {
             PricePositionAnalyzer.PositionResult position,
             PurchaseSignalGenerator.SignalResult signal,
             List<PriceDropRecoveryEvent> events,
-            List<HistoricalPricePoint> normalizedSeries
-    ) {}
+            List<HistoricalPricePoint> normalizedSeries,
+            PurchaseSignalGenerator.TimingDecision timingDecision
+    ) {
+        public AnalysisResult(
+                PriceStatistics statistics,
+                StatisticalPriceAnalyzer.VolatilityResult volatility,
+                PriceTrendAnalyzer.TrendResult trend,
+                PricePositionAnalyzer.PositionResult position,
+                PurchaseSignalGenerator.SignalResult signal,
+                List<PriceDropRecoveryEvent> events,
+                List<HistoricalPricePoint> normalizedSeries) {
+            this(statistics, volatility, trend, position, signal, events, normalizedSeries, null);
+        }
+    }
 
     /**
      * Executes end-to-end deterministic price intelligence analysis.
@@ -74,9 +86,22 @@ public class AdvancedPriceAnalyticsEngine {
                 posResult.score()
         );
 
+        PurchaseSignalGenerator.TimingDecision timingDecision = signalGenerator.generateTimingDecision(
+                stats,
+                trendResult.trend(),
+                trendResult.percentageChange(),
+                volResult.classification(),
+                volResult.value(),
+                posResult.classification(),
+                posResult.score(),
+                null,
+                null,
+                null
+        );
+
         // 6. Historical Milestone Event Detection
         List<PriceDropRecoveryEvent> events = eventDetector.detectEvents(series);
 
-        return new AnalysisResult(stats, volResult, trendResult, posResult, signalResult, events, series);
+        return new AnalysisResult(stats, volResult, trendResult, posResult, signalResult, events, series, timingDecision);
     }
 }

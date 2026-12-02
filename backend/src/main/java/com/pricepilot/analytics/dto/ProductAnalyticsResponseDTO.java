@@ -1,5 +1,6 @@
 package com.pricepilot.analytics.dto;
 
+import com.pricepilot.intelligence.analytics.engine.PurchaseSignalGenerator;
 import com.pricepilot.intelligence.analytics.model.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -44,6 +45,7 @@ public class ProductAnalyticsResponseDTO {
     private DealQuality dealQuality;
     private PurchaseSignal purchaseSignal;
     private String purchaseSignalReason;
+    private PurchaseSignalGenerator.TimingDecision timingDecision;
     private List<String> supportingEvidence;
     private int observationCount;
     private BigDecimal historicalLowDistance;

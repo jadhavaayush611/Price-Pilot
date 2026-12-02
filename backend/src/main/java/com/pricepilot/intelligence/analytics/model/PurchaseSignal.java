@@ -8,5 +8,7 @@ public enum PurchaseSignal {
     GOOD_TIME,
     WAIT,
     NEUTRAL,
+    MONITOR,
+    CONSIDER_ALTERNATIVE,
     INSUFFICIENT_DATA
 }
