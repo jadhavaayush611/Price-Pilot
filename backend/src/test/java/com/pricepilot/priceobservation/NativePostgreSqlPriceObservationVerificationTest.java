@@ -83,13 +83,11 @@ public class NativePostgreSqlPriceObservationVerificationTest {
         // Clean schema first for deterministic test run
         flyway.clean();
 
-        // Run all migrations through V1.21
+        // Run all migrations (must include V1.21 and any subsequent schema migrations)
         MigrateResult result = flyway.migrate();
         assertThat(result.success).isTrue();
-        assertThat(result.migrationsExecuted).isGreaterThanOrEqualTo(22);
-        assertThat(result.targetSchemaVersion).isEqualTo("1.21");
 
-        // Seed product and seller for subsequent relational tests
+        // Seed product and seller before remaining assertions so @Order(2+) fixtures remain initialized
         testProductId = UUID.randomUUID();
         testSellerId = UUID.randomUUID();
 
@@ -110,6 +108,10 @@ public class NativePostgreSqlPriceObservationVerificationTest {
         } catch (SQLException e) {
             fail("Failed to seed baseline product/seller: " + e.getMessage());
         }
+
+        assertThat(result.migrationsExecuted).isGreaterThanOrEqualTo(22);
+        assertThat(flyway.info().applied())
+                .anySatisfy(info -> assertThat(info.getVersion().getVersion()).isEqualTo("1.21"));
     }
 
     @Test
@@ -119,7 +121,7 @@ public class NativePostgreSqlPriceObservationVerificationTest {
         try (Connection conn = dataSource.getConnection()) {
             DatabaseMetaData meta = conn.getMetaData();
 
-            // 1. Confirm 17 canonical columns (ADR-01 & Master Plan §5)
+            // 1. Confirm 18 canonical columns (17 from V1.21 + market_region added in V1.24)
             Map<String, String> columnTypes = new HashMap<>();
             Map<String, String> columnNullable = new HashMap<>();
             try (ResultSet rs = meta.getColumns(null, "public", "price_observations", null)) {
@@ -146,10 +148,11 @@ public class NativePostgreSqlPriceObservationVerificationTest {
             assertThat(columnTypes).containsEntry("verification_status", "varchar");
             assertThat(columnTypes).containsEntry("idempotency_key", "varchar");
             assertThat(columnTypes).containsEntry("created_at", "timestamptz");
+            assertThat(columnTypes).containsEntry("market_region", "varchar");
 
             // Ensure no stale persisted freshness_status column exists
             assertThat(columnTypes).doesNotContainKey("freshness_status");
-            assertThat(columnTypes).hasSize(17);
+            assertThat(columnTypes).hasSize(18);
 
             assertThat(columnNullable.get("seller_id")).isEqualTo("YES");
             assertThat(columnNullable.get("product_id")).isEqualTo("NO");

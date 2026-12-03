@@ -85,7 +85,12 @@ public class NativePostgreSqlPredictiveAlertIntegrationTest {
                 .load();
         MigrateResult result = flyway.migrate();
         assertTrue(result.success);
-        assertEquals("1.25", result.targetSchemaVersion);
+        assertNotNull(flyway.info().current());
+        assertTrue(
+                Arrays.stream(flyway.info().applied())
+                        .anyMatch(info -> info.getVersion() != null && "1.25".equals(info.getVersion().getVersion())),
+                "Expected Flyway migration 1.25 to be applied"
+        );
     }
 
     @Test

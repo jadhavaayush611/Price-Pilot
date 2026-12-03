@@ -251,32 +251,54 @@ describe('apiService.getPredictiveIntelligence fallback isolation & production s
       expect(res.productId).toBe('real-prod-1');
       expect(res.isSimulated).toBe(false);
     });
+
+    it('passes optional sellerId and region query params to GET /intelligence/predictive/{productId}', async () => {
+      const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValue({
+        data: {
+          productId: 'prod-42',
+          sellerId: 'seller-9',
+          region: 'US',
+          forecastEligibility: 'INSUFFICIENT_DATA',
+          trajectoryPoints: [],
+          horizons: {},
+        },
+      });
+
+      await apiService.getPredictiveIntelligence('prod-42', {
+        sellerId: 'seller-9',
+        region: 'US',
+      });
+      expect(getSpy).toHaveBeenCalledWith('/intelligence/predictive/prod-42', {
+        params: { sellerId: 'seller-9', region: 'US' },
+      });
+    });
   });
 
-  describe('Predictive demo fixture semantics (WU-14)', () => {
-    it('scales forecast points from verified baseline price when provided', () => {
+  describe('Predictive demo fixture semantics (WU-14 / WU-10)', () => {
+    it('scales horizon forecasts and trajectory points from verified baseline price when provided', () => {
       const fixture = getDemoPredictiveIntelligence('prod-custom', 400.00);
       expect(fixture.productId).toBe('prod-custom');
       expect(fixture.isSimulated).toBe(true);
-      expect(fixture.simulationScenarios?.buyNowPrice).toBe(400.00);
-      expect(fixture.forecastPoints?.[0]?.price).toBe(400.00);
+      const h14 = fixture.horizons.find((h) => h.horizonDays === 14);
+      expect(h14).toBeDefined();
+      expect(h14?.currentOriginPrice).toBe(400.00);
+      expect(h14?.pointForecast).toBeLessThan(400.00);
+      expect(h14?.trajectoryPoints.length).toBeGreaterThan(0);
     });
 
-    it('does NOT silently substitute $299.99 when baseline price is missing; returns generic demonstration fixture', () => {
+    it('does NOT silently substitute $299.99 when baseline price is missing; uses $100 generic demonstration baseline', () => {
       const fixture = getDemoPredictiveIntelligence('prod-no-price');
       expect(fixture.productId).toBe('prod-no-price');
       expect(fixture.isSimulated).toBe(true);
-      // Confirms generic demonstration labeling instead of silent substitution
-      expect(fixture.message).toContain('Generic Demonstration');
-      expect(fixture.timingDecision?.reasoning).toContain('Generic synthetic demonstration');
+      const h14 = fixture.horizons.find((h) => h.horizonDays === 14);
+      expect(h14?.currentOriginPrice).toBe(100.00);
+      expect(h14?.currentOriginPrice).not.toBe(299.99);
     });
 
-    it('ensures all historical observations use synthetic provenance labels', () => {
+    it('ensures all historical observations use SIMULATED provenanceType', () => {
       const fixture = getDemoPredictiveIntelligence('prod-provenance', 250);
-      for (const pt of fixture.historicalPoints) {
-        if (pt.provenance) {
-          expect(pt.provenance).toMatch(/^Synthetic/);
-        }
+      for (const pt of fixture.historicalObservations) {
+        expect(pt.provenanceType).toBe('SIMULATED');
       }
     });
   });
@@ -298,33 +320,37 @@ describe('apiService.getPredictiveIntelligence fallback isolation & production s
     it('rejects mutations before init()', () => {
       expect(() =>
         demoShoppingPlansStore.createPlan({
-          title: 'Uninitialized Plan',
-          category: 'Audio',
-          maxBudget: 500,
-          currency: 'USD',
+          name: 'Uninitialized Plan',
+          description: 'Audio',
+          budgetLimit: 500,
         })
       ).toThrow('Demo shopping plans store has not been initialized');
 
       expect(() =>
-        demoShoppingPlansStore.updatePlan('plan-1', { maxBudget: 600 })
+        demoShoppingPlansStore.updatePlan('plan-1', { budgetLimit: 600 })
       ).toThrow('Demo shopping plans store has not been initialized');
 
-      expect(() => demoShoppingPlansStore.deletePlan('plan-1')).toThrow(
+      expect(() => demoShoppingPlansStore.archivePlan('plan-1')).toThrow(
         'Demo shopping plans store has not been initialized'
       );
 
       expect(() =>
         demoShoppingPlansStore.addItem('plan-1', {
-          productName: 'Item',
-          priority: 'MEDIUM',
+          productId: 'prod-1',
+          quantity: 1,
+          targetPrice: 100,
         })
       ).toThrow('Demo shopping plans store has not been initialized');
 
       expect(() =>
-        demoShoppingPlansStore.updateItem('plan-1', 'item-1', { status: 'PURCHASED' })
+        demoShoppingPlansStore.markItemPurchased('plan-1', 'item-1')
       ).toThrow('Demo shopping plans store has not been initialized');
 
       expect(() => demoShoppingPlansStore.removeItem('plan-1', 'item-1')).toThrow(
+        'Demo shopping plans store has not been initialized'
+      );
+
+      expect(() => demoShoppingPlansStore.recalculatePlan('plan-1')).toThrow(
         'Demo shopping plans store has not been initialized'
       );
     });
@@ -334,13 +360,12 @@ describe('apiService.getPredictiveIntelligence fallback isolation & production s
       expect(plans.length).toBeGreaterThanOrEqual(1);
 
       const created = demoShoppingPlansStore.createPlan({
-        title: 'Initialized Sandbox Plan',
-        category: 'Electronics',
-        maxBudget: 750,
-        currency: 'USD',
+        name: 'Initialized Sandbox Plan',
+        description: 'Electronics',
+        budgetLimit: 750,
       });
       expect(created.id).toBeDefined();
-      expect(demoShoppingPlansStore.getPlan(created.id).title).toBe('Initialized Sandbox Plan');
+      expect(demoShoppingPlansStore.getPlan(created.id).name).toBe('Initialized Sandbox Plan');
     });
 
     it('reset() disables operations again until next init()', () => {
@@ -353,10 +378,9 @@ describe('apiService.getPredictiveIntelligence fallback isolation & production s
       );
       expect(() =>
         demoShoppingPlansStore.createPlan({
-          title: 'Post-Reset Plan',
-          category: 'Electronics',
-          maxBudget: 500,
-          currency: 'USD',
+          name: 'Post-Reset Plan',
+          description: 'Electronics',
+          budgetLimit: 500,
         })
       ).toThrow('Demo shopping plans store has not been initialized');
     });
@@ -364,16 +388,15 @@ describe('apiService.getPredictiveIntelligence fallback isolation & production s
     it('re-entering demo sandbox initializes a fresh default state', () => {
       demoShoppingPlansStore.init();
       demoShoppingPlansStore.createPlan({
-        title: 'Transient Plan',
-        category: 'Audio',
-        maxBudget: 1000,
-        currency: 'USD',
+        name: 'Transient Plan',
+        description: 'Audio',
+        budgetLimit: 1000,
       });
-      expect(demoShoppingPlansStore.getPlans().some(p => p.title === 'Transient Plan')).toBe(true);
+      expect(demoShoppingPlansStore.getPlans().some(p => p.name === 'Transient Plan')).toBe(true);
 
       demoShoppingPlansStore.reset();
       const freshPlans = demoShoppingPlansStore.init();
-      expect(freshPlans.some(p => p.title === 'Transient Plan')).toBe(false);
+      expect(freshPlans.some(p => p.name === 'Transient Plan')).toBe(false);
       expect(freshPlans.length).toBe(2);
     });
 
@@ -383,10 +406,9 @@ describe('apiService.getPredictiveIntelligence fallback isolation & production s
 
       demoShoppingPlansStore.init();
       demoShoppingPlansStore.createPlan({
-        title: 'Memory Test Plan',
-        category: 'Audio',
-        maxBudget: 600,
-        currency: 'USD',
+        name: 'Memory Test Plan',
+        description: 'Audio',
+        budgetLimit: 600,
       });
 
       expect(setSpy).not.toHaveBeenCalled();

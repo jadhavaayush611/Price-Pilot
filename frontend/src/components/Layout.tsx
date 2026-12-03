@@ -44,6 +44,12 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
 
   return (
     <div className="min-h-screen bg-transparent text-[var(--color-foreground)] flex flex-col antialiased relative z-10">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-[var(--color-primary)] focus:text-[var(--color-primary-foreground)] focus:text-xs focus:font-semibold focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
       {/* Header */}
       <header className="sticky top-0 z-50 backdrop-blur-md bg-[var(--header-bg)] border-b border-[var(--header-border)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
@@ -55,7 +61,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
             </Link>
 
             {/* Desktop Navigation */}
-            <nav className="hidden lg:flex items-center gap-6">
+            <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-6">
               {/* Primary Shopping */}
               <div className="flex items-center gap-4">
                 <NavLink to="/" className={navLinkClass}>Discover</NavLink>
@@ -136,9 +142,12 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
 
             {/* Mobile Navigation Toggle */}
             <button
+              type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="lg:hidden p-2 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-foreground)] hover:border-[var(--color-primary)] transition-colors"
               aria-label="Toggle Navigation Menu"
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-navigation-drawer"
             >
               {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
             </button>
@@ -147,7 +156,11 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
 
         {/* Mobile Navigation Drawer */}
         {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-[var(--color-border)] bg-[var(--header-bg)] backdrop-blur-xl px-4 py-4 space-y-4">
+          <nav
+            id="mobile-navigation-drawer"
+            aria-label="Mobile navigation"
+            className="lg:hidden border-t border-[var(--color-border)] bg-[var(--header-bg)] backdrop-blur-xl px-4 py-4 space-y-4"
+          >
             {/* Mobile Theme Row */}
             <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)]">
               <span className="text-xs font-medium text-[var(--color-foreground)]">Theme</span>
@@ -251,12 +264,12 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                 </div>
               )}
             </div>
-          </div>
+          </nav>
         )}
       </header>
 
       {/* Main Content */}
-      <main className="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main id="main-content" className="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {children}
       </main>
 

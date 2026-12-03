@@ -16,6 +16,7 @@ import type { ProductWithPrices } from '../types';
 import { formatPrice, getDisplayPrice, getSavedCurrency } from '../currency';
 import { ProductImage } from '../components/common/ProductImage';
 import { FeaturedPricePreview } from '../components/landing/FeaturedPricePreview';
+import { DeferredIntelligenceCenterpiece } from '../components/three/DeferredIntelligenceCenterpiece';
 
 export const LandingPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -128,6 +129,7 @@ export const LandingPage: React.FC = () => {
             <Search className="h-5 w-5 text-[var(--color-muted-foreground)] ml-4 flex-shrink-0 transition-colors group-focus-within:text-[var(--color-foreground)]" />
             <input
               type="text"
+              aria-label="Search products, brands, or categories"
               placeholder="Search products, brands, or categories (e.g. iPhone, Sony, OLED)..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -161,6 +163,14 @@ export const LandingPage: React.FC = () => {
             </button>
           ))}
         </motion.div>
+      </section>
+
+      {/* Orbital Intelligence Hub Centerpiece */}
+      <section className="relative max-w-6xl mx-auto px-6 z-10 w-full">
+        <DeferredIntelligenceCenterpiece
+          products={trendingProducts}
+          onSelectProduct={(productId) => navigate(`/product/${productId}`)}
+        />
       </section>
 
       {/* Features Section */}
@@ -273,9 +283,18 @@ export const LandingPage: React.FC = () => {
               return (
                 <motion.div
                   key={product.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`View ${product.name}`}
                   whileHover={{ y: -4 }}
                   onClick={() => navigate(`/product/${product.id}`)}
-                  className="flex flex-col h-full rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border)] hover:border-[var(--color-primary)] transition-all duration-300 cursor-pointer overflow-hidden group shadow-sm hover:shadow-md"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      navigate(`/product/${product.id}`);
+                    }
+                  }}
+                  className="flex flex-col h-full rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border)] hover:border-[var(--color-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] transition-all duration-300 cursor-pointer overflow-hidden group shadow-sm hover:shadow-md"
                 >
                   <div className="h-44 w-full bg-[var(--color-surface-accent)]/30 border-b border-[var(--color-border)] relative flex items-center justify-center overflow-hidden p-2">
                     <ProductImage

@@ -104,6 +104,8 @@ public class PriceAlertAdversarialIntegrationTest {
         transactionTemplate = new TransactionTemplate(transactionManager);
 
         transactionTemplate.execute(status -> {
+            entityManager.createNativeQuery("DELETE FROM predictive_alert_outbox").executeUpdate();
+            entityManager.createNativeQuery("DELETE FROM predictive_alerts").executeUpdate();
             alertRepository.deleteAll();
             preferenceRepository.deleteAll();
             watchlistRepository.deleteAll();

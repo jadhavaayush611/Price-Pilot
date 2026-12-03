@@ -104,7 +104,53 @@ describe('PredictivePriceChart (WU-14)', () => {
           data: mockPredictiveUncalibrated,
         })
       );
-      expect(html).toContain('Uncalibrated Bounds — Exploratory Only');
+      expect(html).toContain('Uncalibrated Bounds');
+      expect(html).not.toContain('Calibrated &bull; ADR-05');
+      // Nullable metrics must never be coerced to $0 or 0%
+      expect(html).toContain('Expected Savings');
+      expect(html).toContain('N/A');
+      expect(html).not.toContain('Drop probability: 0%');
+    });
+
+    it('renders safely when CONTINUOUS_CURVE_ELIGIBLE has an empty trajectoryPoints array', () => {
+      const emptyTrajectoryData: PredictiveIntelligenceResponse = {
+        ...mockPredictiveCalibrated,
+        horizons: mockPredictiveCalibrated.horizons.map((h) => ({
+          ...h,
+          trajectoryPoints: [],
+        })),
+      };
+      const html = renderToString(
+        React.createElement(PredictivePriceChart, {
+          productName: 'Sony WH-1000XM5',
+          currentPrice: 329.00,
+          currency: 'USD',
+          data: emptyTrajectoryData,
+        })
+      );
+      expect(html).not.toContain('NaN');
+      expect(html).toContain('2D Fan Chart (WU-14)');
+      expect(html).toContain('Observed History (N=28)');
+    });
+
+    it('treats UNCALIBRATED_DIAGNOSTIC_FAILURE as uncalibrated bounds', () => {
+      const diagnosticFailData: PredictiveIntelligenceResponse = {
+        ...mockPredictiveCalibrated,
+        horizons: mockPredictiveCalibrated.horizons.map((h) => ({
+          ...h,
+          intervalCoverageStatus: 'UNCALIBRATED_DIAGNOSTIC_FAILURE',
+          overallCalibrationStatus: 'UNCALIBRATED_DIAGNOSTIC_FAILURE',
+        })),
+      };
+      const html = renderToString(
+        React.createElement(PredictivePriceChart, {
+          productName: 'Sony WH-1000XM5',
+          currentPrice: 329.00,
+          currency: 'USD',
+          data: diagnosticFailData,
+        })
+      );
+      expect(html).toContain('Uncalibrated Bounds');
       expect(html).not.toContain('Calibrated &bull; ADR-05');
     });
   });
@@ -137,8 +183,7 @@ describe('PredictivePriceChart (WU-14)', () => {
       );
       expect(html).toContain('WAIT');
       expect(html).toContain('Upcoming seasonal promotion window detected');
-      expect(html).toContain('Urgency: MEDIUM');
-      expect(html).toContain('Action: 2026-12-14');
+      expect(html).toContain('Drop Prob: 74%');
     });
   });
 
@@ -197,26 +242,33 @@ describe('PredictivePriceChart (WU-14)', () => {
     it('omits invalid or non-finite fan bands without corrupting SVG paths with NaN or Infinity', () => {
       const corruptedData: PredictiveIntelligenceResponse = {
         ...mockPredictiveCalibrated,
-        forecastPoints: [
+        dailyResampledSeries: [
           {
-            date: '2026-11-30',
-            price: 329.00,
-            isForecast: false,
-            lowerBound80: NaN,
-            upperBound80: Infinity,
-            lowerBound95: null,
-            upperBound95: undefined,
-          },
-          {
-            date: '2026-12-07',
-            price: 319.50,
-            isForecast: true,
-            lowerBound80: -Infinity,
-            upperBound80: 330.00,
-            lowerBound95: 350.00, // inverted: lower > upper
-            upperBound95: 300.00,
+            utcDate: '2026-11-30',
+            priceUsd: 329.00,
+            genuineObservation: true,
           },
         ],
+        horizons: mockPredictiveCalibrated.horizons.map((h) => ({
+          ...h,
+          interval80: {
+            nominalCoverage: 0.8,
+            lowerBound: -Infinity,
+            upperBound: 330.00,
+          },
+          interval95: {
+            nominalCoverage: 0.95,
+            lowerBound: 350.00, // inverted: lower > upper
+            upperBound: 300.00,
+          },
+          trajectoryPoints: [
+            {
+              dayOffset: 7,
+              utcDate: '2026-12-07',
+              predictedPriceUsd: 319.50,
+            },
+          ],
+        })),
       };
 
       const html = renderToString(
@@ -240,7 +292,10 @@ describe('PredictivePriceChart (WU-14)', () => {
     it('renders valid finite bounds correctly when data is well-formed', () => {
       const validData: PredictiveIntelligenceResponse = {
         ...mockPredictiveCalibrated,
-        calibrationStatus: 'CALIBRATED',
+        horizons: mockPredictiveCalibrated.horizons.map((h) => ({
+          ...h,
+          overallCalibrationStatus: 'CALIBRATED',
+        })),
       };
 
       const html = renderToString(

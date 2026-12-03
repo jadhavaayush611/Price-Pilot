@@ -8,7 +8,6 @@ import {
   Clock,
   ShieldAlert,
   Info,
-  Calendar,
   Layers,
   ArrowRight
 } from 'lucide-react';
@@ -87,10 +86,16 @@ export const PredictivePriceChart: React.FC<PredictivePriceChartProps> = ({
     );
   }
 
-  const observationCount = data.observationCount ?? (data.historicalPoints?.length || 0);
-  const isInsufficientData = data.status === 'INSUFFICIENT_DATA' || observationCount < 3;
-  const isPointOnlyEstimate = observationCount >= 3 && observationCount < 5;
-  const isUncalibrated = data.calibrationStatus !== 'CALIBRATED';
+  const observationCount = data.distinctGenuineDays ?? (data.historicalObservations?.length || 0);
+  const isInsufficientData = data.forecastEligibility === 'INSUFFICIENT_DATA' || observationCount < 3;
+  const isPointOnlyEstimate =
+    !isInsufficientData &&
+    (data.forecastEligibility === 'PROVISIONAL_POINT_ONLY' || (observationCount >= 3 && observationCount < 5));
+  const horizonDays = selectedHorizon === '7d' ? 7 : selectedHorizon === '14d' ? 14 : 30;
+  const activeHorizon = data.horizons?.find((h) => h.horizonDays === horizonDays) ?? data.horizons?.[0];
+  const isUncalibrated = activeHorizon
+    ? activeHorizon.intervalCoverageStatus !== 'CALIBRATED'
+    : true;
   const isSimulated = Boolean(data.isSimulated);
 
   // 3. Insufficient Observations State (ADR-04: N < 3 strict mathematical abstention)
@@ -126,7 +131,7 @@ export const PredictivePriceChart: React.FC<PredictivePriceChartProps> = ({
         <div className="p-6 my-4 rounded-xl bg-amber-500/5 border border-amber-500/20 text-center space-y-2">
           <h4 className="text-sm font-semibold text-amber-300">Insufficient Historical Observations</h4>
           <p className="text-xs text-[var(--color-muted-foreground)] max-w-lg mx-auto leading-relaxed">
-            {data.message || 'Insufficient historical observations (< 3 observation days). Predictive forecasting requires at least 3 distinct observation days.'}
+            {activeHorizon?.statusReason || 'Insufficient historical observations (< 3 distinct genuine UTC days). Predictive forecasting requires at least 3 distinct observation days.'}
           </p>
           <div className="inline-flex items-center gap-2 mt-2 px-3 py-1 rounded-full bg-[var(--surface-muted)] text-[11px] font-mono text-[var(--color-muted-foreground)] border border-[var(--border-subtle)]">
             <span>{`Observed Days: ${observationCount}`}</span>
@@ -148,12 +153,13 @@ export const PredictivePriceChart: React.FC<PredictivePriceChartProps> = ({
 
   // 4. Point-Only Estimate State (ADR-04: 3 <= N < 5)
   if (isPointOnlyEstimate) {
-    const pointForecast = data.forecastPoints?.[0];
-    const pointPrice = pointForecast?.price;
-    const currentPriceDisplay = currentPrice && Number.isFinite(currentPrice)
-      ? formatPrice(getDisplayPrice(currentPrice, currency), currency)
+    const horizon30 = data.horizons?.find((h) => h.horizonDays === 30) ?? data.horizons?.[0];
+    const pointPrice = horizon30?.pointForecast ?? null;
+    const resolvedCurrent = currentPrice ?? horizon30?.currentOriginPrice ?? null;
+    const currentPriceDisplay = resolvedCurrent !== null && Number.isFinite(resolvedCurrent)
+      ? formatPrice(getDisplayPrice(resolvedCurrent, currency), currency)
       : 'Price unavailable';
-    const pointPriceDisplay = pointPrice && Number.isFinite(pointPrice)
+    const pointPriceDisplay = pointPrice !== null && Number.isFinite(pointPrice)
       ? formatPrice(getDisplayPrice(pointPrice, currency), currency)
       : 'Estimate unavailable';
 
@@ -217,7 +223,7 @@ export const PredictivePriceChart: React.FC<PredictivePriceChartProps> = ({
               <span className="text-[10px] uppercase font-bold tracking-wider text-[var(--color-muted-foreground)]">Signal:</span>
               <span className="font-bold font-mono text-emerald-400">{data.timingDecision.signal}</span>
               <span className="text-[var(--color-muted-foreground)]">&bull;</span>
-              <span className="text-[var(--color-muted-foreground)]">{data.timingDecision.reasoning}</span>
+              <span className="text-[var(--color-muted-foreground)]">{data.timingDecision.reason}</span>
             </div>
             <span className="text-[10px] font-mono text-[var(--color-muted-foreground)]">ADR-09 Timing</span>
           </div>
@@ -227,41 +233,52 @@ export const PredictivePriceChart: React.FC<PredictivePriceChartProps> = ({
   }
 
   // 5. Full Trajectory Chart (N >= 5)
-  // Prepare coordinate arrays for SVG 2D Fan Chart
-  const historical = data.historicalPoints || [];
-  const forecast = data.forecastPoints || [];
-
-  // Filter forecast by horizon: 7d, 14d, 30d
-  const horizonDays = selectedHorizon === '7d' ? 7 : selectedHorizon === '14d' ? 14 : 30;
+  const resampledSeries = data.dailyResampledSeries || [];
+  const rawHistorical = resampledSeries.length > 0
+    ? resampledSeries.map((p) => ({ date: p.utcDate, price: p.priceUsd }))
+    : (data.historicalObservations || []).map((o) => ({ date: o.observedAt.slice(0, 10), price: o.canonicalPrice }));
 
   // Historical prices in active display currency (sanitized strictly for finite positive values)
-  const historicalDisplay = historical
+  const historicalDisplay = rawHistorical
     .filter(p => typeof p.price === 'number' && Number.isFinite(p.price) && p.price > 0)
     .map(p => ({
       ...p,
       displayPrice: getDisplayPrice(p.price, currency),
     }));
 
-  // Forecast points filtered by selected horizon and sanitized for finite values
-  const activeForecast = forecast
-    .slice(0, selectedHorizon === '7d' ? 2 : selectedHorizon === '14d' ? 3 : 5)
-    .filter(p => typeof p.price === 'number' && Number.isFinite(p.price) && p.price > 0)
-    .map(p => ({
-      ...p,
-      displayPrice: getDisplayPrice(p.price, currency),
-      lower80: typeof p.lowerBound80 === 'number' && Number.isFinite(p.lowerBound80) && p.lowerBound80 > 0
-        ? getDisplayPrice(p.lowerBound80, currency)
-        : null,
-      upper80: typeof p.upperBound80 === 'number' && Number.isFinite(p.upperBound80) && p.upperBound80 > 0
-        ? getDisplayPrice(p.upperBound80, currency)
-        : null,
-      lower95: typeof p.lowerBound95 === 'number' && Number.isFinite(p.lowerBound95) && p.lowerBound95 > 0
-        ? getDisplayPrice(p.lowerBound95, currency)
-        : null,
-      upper95: typeof p.upperBound95 === 'number' && Number.isFinite(p.upperBound95) && p.upperBound95 > 0
-        ? getDisplayPrice(p.upperBound95, currency)
-        : null,
-    }));
+  const trajectoryPoints = activeHorizon?.trajectoryPoints || [];
+  const interval80 = activeHorizon?.calibrationTier !== 'TIER_3' ? activeHorizon?.interval80 : null;
+  const interval95 = activeHorizon?.calibrationTier !== 'TIER_3' ? activeHorizon?.interval95 : null;
+
+  // Forecast points from selected horizon trajectory
+  const activeForecast = trajectoryPoints
+    .filter(p => typeof p.predictedPriceUsd === 'number' && Number.isFinite(p.predictedPriceUsd) && p.predictedPriceUsd > 0)
+    .map((p, idx, arr) => {
+      const scale = arr.length > 0 ? (idx + 1) / arr.length : 1;
+      const pointDisp = getDisplayPrice(p.predictedPriceUsd, currency);
+      const l80 = interval80 && activeHorizon?.pointForecast
+        ? getDisplayPrice(Math.max(0, p.predictedPriceUsd - (activeHorizon.pointForecast - interval80.lowerBound) * scale), currency)
+        : null;
+      const u80 = interval80 && activeHorizon?.pointForecast
+        ? getDisplayPrice(p.predictedPriceUsd + (interval80.upperBound - activeHorizon.pointForecast) * scale, currency)
+        : null;
+      const l95 = interval95 && activeHorizon?.pointForecast
+        ? getDisplayPrice(Math.max(0, p.predictedPriceUsd - (activeHorizon.pointForecast - interval95.lowerBound) * scale), currency)
+        : null;
+      const u95 = interval95 && activeHorizon?.pointForecast
+        ? getDisplayPrice(p.predictedPriceUsd + (interval95.upperBound - activeHorizon.pointForecast) * scale, currency)
+        : null;
+      return {
+        date: p.utcDate,
+        price: p.predictedPriceUsd,
+        isForecast: true,
+        displayPrice: pointDisp,
+        lower80: l80,
+        upper80: u80,
+        lower95: l95,
+        upper95: u95,
+      };
+    });
 
   // Numerical sanitation: An interval is valid ONLY IF every point has finite lower & upper bounds, and lower <= upper
   const hasValid80Interval = activeForecast.length > 0 && activeForecast.every(
@@ -361,19 +378,21 @@ export const PredictivePriceChart: React.FC<PredictivePriceChartProps> = ({
     ) + ' Z';
   }
 
-  // Active simulation scenario calculations (ADR-08)
-  const scenarios = data.simulationScenarios;
+  // Active simulation metrics from selected horizon (ADR-08: preserve null without converting to 0)
+  const hasSimulationPanel = Boolean(activeHorizon);
   const currentListed = currentPrice && Number.isFinite(currentPrice)
     ? getDisplayPrice(currentPrice, currency)
-    : historicalDisplay[historicalDisplay.length - 1]?.displayPrice || 0;
+    : (activeHorizon?.currentOriginPrice ?? historicalDisplay[historicalDisplay.length - 1]?.displayPrice ?? 0);
 
-  const expectedSavings = scenarios?.expectedSavingsByDay?.[activeSimulationDay] !== undefined
-    ? getDisplayPrice(scenarios.expectedSavingsByDay[activeSimulationDay], currency)
-    : 0;
+  const expectedSavings: number | null =
+    activeHorizon?.expectedSavings !== null && activeHorizon?.expectedSavings !== undefined && Number.isFinite(activeHorizon.expectedSavings)
+      ? getDisplayPrice(activeHorizon.expectedSavings, currency)
+      : null;
 
-  const upwardRisk = scenarios?.upwardPriceExposureByDay?.[activeSimulationDay] !== undefined
-    ? getDisplayPrice(scenarios.upwardPriceExposureByDay[activeSimulationDay], currency)
-    : 0;
+  const upwardRisk: number | null =
+    activeHorizon?.potentialUpwardExposure !== null && activeHorizon?.potentialUpwardExposure !== undefined && Number.isFinite(activeHorizon.potentialUpwardExposure)
+      ? getDisplayPrice(activeHorizon.potentialUpwardExposure, currency)
+      : null;
 
   return (
     <GlassPanel
@@ -708,7 +727,7 @@ export const PredictivePriceChart: React.FC<PredictivePriceChartProps> = ({
       </div>
 
       {/* ADR-08: "Buy Now vs. Wait" Simulation Scenario Slider */}
-      {scenarios && (
+      {hasSimulationPanel && (
         <div className="p-4 rounded-xl bg-[var(--surface-muted)]/70 border border-[var(--border-subtle)] space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2">
             <div className="flex items-center gap-2">
@@ -756,10 +775,14 @@ export const PredictivePriceChart: React.FC<PredictivePriceChartProps> = ({
                   Expected Savings
                 </span>
                 <span className="text-sm font-bold font-mono text-emerald-300 block mt-0.5">
-                  {expectedSavings > 0 ? `+${formatPrice(expectedSavings, currency)}` : '$0'}
+                  {expectedSavings !== null
+                    ? `+${formatPrice(expectedSavings, currency)}`
+                    : `Suppressed (${activeHorizon?.expectedSavingsStatus ?? 'SUPPRESSED'})`}
                 </span>
                 <span className="text-[9px] text-[var(--color-muted-foreground)]">
-                  {`Projected discount at Day +${activeSimulationDay}`}
+                  {activeHorizon?.dropProbability !== null && activeHorizon?.dropProbability !== undefined
+                    ? `Drop probability: ${Math.round(activeHorizon.dropProbability * 100)}% (${horizonDays}d)`
+                    : `Drop probability: Unavailable (${activeHorizon?.probabilityCalibrationStatus ?? 'UNVALIDATED'})`}
                 </span>
               </div>
 
@@ -769,7 +792,9 @@ export const PredictivePriceChart: React.FC<PredictivePriceChartProps> = ({
                   Upward Price Exposure
                 </span>
                 <span className="text-sm font-bold font-mono text-rose-300 block mt-0.5">
-                  {upwardRisk > 0 ? `-${formatPrice(upwardRisk, currency)}` : '$0'}
+                  {upwardRisk !== null
+                    ? `-${formatPrice(upwardRisk, currency)}`
+                    : `Unavailable (${activeHorizon?.upwardExposureStatus ?? 'SUPPRESSED'})`}
                 </span>
                 <span className="text-[9px] text-[var(--color-muted-foreground)]">
                   Risk if seasonal demand spikes
@@ -796,19 +821,15 @@ export const PredictivePriceChart: React.FC<PredictivePriceChartProps> = ({
               {data.timingDecision.signal.replace(/_/g, ' ')}
             </span>
             <span className="text-[var(--color-foreground)] font-medium">
-              {data.timingDecision.reasoning}
+              {data.timingDecision.reason}
             </span>
           </div>
 
           <div className="flex items-center gap-3 text-[11px] font-mono text-[var(--color-muted-foreground)] shrink-0">
-            {data.timingDecision.recommendedActionDate && (
-              <span className="flex items-center gap-1 text-cyan-300">
-                <Calendar className="w-3.5 h-3.5" />
-                {`Action: ${data.timingDecision.recommendedActionDate}`}
-              </span>
-            )}
             <span className="px-2 py-0.5 rounded bg-[var(--surface-muted)] border border-[var(--border-subtle)]">
-              {`Urgency: ${data.timingDecision.urgency}`}
+              {data.timingDecision.probabilityCalibrated && data.timingDecision.dropProbability !== null
+                ? `Drop Prob: ${Math.round(data.timingDecision.dropProbability * 100)}%`
+                : `Calib: ${data.timingDecision.probabilityCalibrationStatus ?? 'UNVALIDATED'}`}
             </span>
           </div>
         </div>

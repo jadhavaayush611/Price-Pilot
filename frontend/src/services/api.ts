@@ -28,7 +28,7 @@ import type {
   AlternativeQueryParams,
   PredictiveIntelligenceResponse,
   ShoppingPlan,
-  ShoppingPlanItem,
+  PaginatedShoppingPlansResponse,
   CreateShoppingPlanDTO,
   UpdateShoppingPlanDTO,
   CreateShoppingPlanItemDTO
@@ -787,14 +787,21 @@ export const apiService = {
   },
 
   // ==========================================
-  // WU-14: Predictive Intelligence & Trajectory API (ADR-04, ADR-05, ADR-08, ADR-13, ADR-17)
+  // WU-14: Predictive Intelligence & Trajectory API (WU-10 / ADR-04, ADR-05, ADR-08, ADR-13, ADR-17)
   // ==========================================
   async getPredictiveIntelligence(
     productId: string,
-    options?: { allowDemo?: boolean; baselinePrice?: number }
+    options?: { allowDemo?: boolean; baselinePrice?: number; sellerId?: string; region?: string }
   ): Promise<PredictiveIntelligenceResponse> {
     try {
-      const response = await apiClient.get<PredictiveIntelligenceResponse>(`/intelligence/predictive/${productId}`);
+      const params: Record<string, string> = {};
+      if (options?.sellerId) params.sellerId = options.sellerId;
+      if (options?.region) params.region = options.region;
+
+      const response = await apiClient.get<PredictiveIntelligenceResponse>(
+        `/intelligence/predictive/${productId}`,
+        Object.keys(params).length > 0 ? { params } : undefined
+      );
       return {
         ...response.data,
         isSimulated: response.data.isSimulated ?? false,
@@ -812,11 +819,23 @@ export const apiService = {
   },
 
   // ==========================================
-  // WU-14: Shopping Plans Management API (ADR-11 Server Authority)
+  // WU-14: Shopping Plans Management API (WU-09 / ADR-11 Server Authority)
   // ==========================================
-  async getShoppingPlans(): Promise<ShoppingPlan[]> {
-    const response = await apiClient.get<ShoppingPlan[]>('/shopping-plans');
+  async getShoppingPlansPage(params?: { page?: number; size?: number }): Promise<PaginatedShoppingPlansResponse> {
+    const response = await apiClient.get<PaginatedShoppingPlansResponse>('/shopping-plans', {
+      params,
+    });
     return response.data;
+  },
+
+  async getShoppingPlans(params?: { page?: number; size?: number }): Promise<ShoppingPlan[]> {
+    const response = await apiClient.get<PaginatedShoppingPlansResponse | ShoppingPlan[]>('/shopping-plans', {
+      params,
+    });
+    if (Array.isArray(response.data)) {
+      return response.data;
+    }
+    return response.data?.content ?? [];
   },
 
   async getShoppingPlan(id: string): Promise<ShoppingPlan> {
@@ -830,26 +849,35 @@ export const apiService = {
   },
 
   async updateShoppingPlan(id: string, data: UpdateShoppingPlanDTO): Promise<ShoppingPlan> {
-    const response = await apiClient.put<ShoppingPlan>(`/shopping-plans/${id}`, data);
+    const response = await apiClient.patch<ShoppingPlan>(`/shopping-plans/${id}`, data);
     return response.data;
   },
 
-  async deleteShoppingPlan(id: string): Promise<void> {
-    await apiClient.delete(`/shopping-plans/${id}`);
-  },
-
-  async addShoppingPlanItem(planId: string, item: CreateShoppingPlanItemDTO): Promise<ShoppingPlanItem> {
-    const response = await apiClient.post<ShoppingPlanItem>(`/shopping-plans/${planId}/items`, item);
+  async archiveShoppingPlan(id: string): Promise<ShoppingPlan> {
+    const response = await apiClient.patch<ShoppingPlan>(`/shopping-plans/${id}`, {
+      status: 'ARCHIVED',
+    });
     return response.data;
   },
 
-  async updateShoppingPlanItem(planId: string, itemId: string, data: Partial<ShoppingPlanItem>): Promise<ShoppingPlanItem> {
-    const response = await apiClient.put<ShoppingPlanItem>(`/shopping-plans/${planId}/items/${itemId}`, data);
+  async addShoppingPlanItem(planId: string, item: CreateShoppingPlanItemDTO): Promise<ShoppingPlan> {
+    const response = await apiClient.post<ShoppingPlan>(`/shopping-plans/${planId}/items`, item);
     return response.data;
   },
 
-  async removeShoppingPlanItem(planId: string, itemId: string): Promise<void> {
-    await apiClient.delete(`/shopping-plans/${planId}/items/${itemId}`);
+  async markShoppingPlanItemPurchased(planId: string, itemId: string): Promise<ShoppingPlan> {
+    const response = await apiClient.post<ShoppingPlan>(`/shopping-plans/${planId}/items/${itemId}/purchase`);
+    return response.data;
+  },
+
+  async removeShoppingPlanItem(planId: string, itemId: string): Promise<ShoppingPlan> {
+    const response = await apiClient.delete<ShoppingPlan>(`/shopping-plans/${planId}/items/${itemId}`);
+    return response.data;
+  },
+
+  async recalculateShoppingPlan(id: string): Promise<ShoppingPlan> {
+    const response = await apiClient.post<ShoppingPlan>(`/shopping-plans/${id}/recalculate`);
+    return response.data;
   }
 };
 
@@ -930,29 +958,35 @@ export const demoShoppingPlansStore = {
     }
     return updateLocalShoppingPlan(id, data);
   },
-  deletePlan: (id: string): void => {
+  archivePlan: (id: string): ShoppingPlan => {
     if (!inMemoryPlans) {
       throw new Error('Demo shopping plans store has not been initialized');
     }
-    deleteLocalShoppingPlan(id);
+    return updateLocalShoppingPlan(id, { status: 'ARCHIVED' });
   },
-  addItem: (planId: string, item: CreateShoppingPlanItemDTO): ShoppingPlanItem => {
+  addItem: (planId: string, item: CreateShoppingPlanItemDTO): ShoppingPlan => {
     if (!inMemoryPlans) {
       throw new Error('Demo shopping plans store has not been initialized');
     }
     return addLocalShoppingPlanItem(planId, item);
   },
-  updateItem: (planId: string, itemId: string, data: Partial<ShoppingPlanItem>): ShoppingPlanItem => {
+  markItemPurchased: (planId: string, itemId: string): ShoppingPlan => {
     if (!inMemoryPlans) {
       throw new Error('Demo shopping plans store has not been initialized');
     }
-    return updateLocalShoppingPlanItem(planId, itemId, data);
+    return markLocalShoppingPlanItemPurchased(planId, itemId);
   },
-  removeItem: (planId: string, itemId: string): void => {
+  removeItem: (planId: string, itemId: string): ShoppingPlan => {
     if (!inMemoryPlans) {
       throw new Error('Demo shopping plans store has not been initialized');
     }
-    removeLocalShoppingPlanItem(planId, itemId);
+    return removeLocalShoppingPlanItem(planId, itemId);
+  },
+  recalculatePlan: (id: string): ShoppingPlan => {
+    if (!inMemoryPlans) {
+      throw new Error('Demo shopping plans store has not been initialized');
+    }
+    return recalculateLocalShoppingPlan(id);
   },
   reset: (): void => {
     inMemoryPlans = null;
@@ -963,93 +997,96 @@ function getDefaultShoppingPlans(): ShoppingPlan[] {
   return [
     {
       id: 'plan-audio-creator',
-      title: 'Studio Sound & Streaming Setup',
-      category: 'Electronics',
-      targetDeadline: '2026-12-25',
-      maxBudget: 1200,
+      name: 'Studio Sound & Streaming Setup',
+      description: 'Audio gear shortlist for creator desk.',
+      budgetLimit: 1200,
       currency: 'USD',
       status: 'ACTIVE',
-      totalEstimatedSpend: 849.98,
-      projectedSavings: 110.00,
+      totalEstimatedCost: 887.99,
+      totalExpectedSavings: 110.00,
+      lastRecalculatedAt: '2026-11-30T12:00:00Z',
       createdAt: '2026-11-20T10:00:00Z',
       updatedAt: '2026-11-30T12:00:00Z',
       items: [
         {
           id: 'item-headphones',
           planId: 'plan-audio-creator',
+          productId: 'prod-sony-wh1000xm5',
           productName: 'Sony WH-1000XM5 Wireless Headphones',
-          brand: 'Sony',
-          category: 'Electronics',
+          status: 'BUY_NOW_RECOMMENDED',
+          quantity: 1,
           targetPrice: 320,
-          currentPrice: 329.00,
-          bestOfferUrl: 'https://example.com/sony',
-          sellerName: 'Synthetic Marketplace Alpha',
-          status: 'READY_TO_BUY',
-          priority: 'HIGH',
-          notes: 'Price reached within $9 of target threshold; purchase signal BUY_NOW.',
-          addedAt: '2026-11-20T10:05:00Z',
+          snapshotCurrentPrice: 329.00,
+          snapshotPredictedPrice: 332.00,
+          expectedSavings: 0,
+          dropProbability: 0.18,
+          timingSignal: 'BUY_NOW',
+          probabilityCalibrationStatus: 'CALIBRATED',
+          forecastEligibility: 'CONTINUOUS_CURVE_ELIGIBLE',
+          currency: 'USD',
+          createdAt: '2026-11-20T10:05:00Z',
           updatedAt: '2026-11-30T12:00:00Z',
         },
         {
           id: 'item-mic',
           planId: 'plan-audio-creator',
+          productId: 'prod-shure-sm7b',
           productName: 'Shure SM7B Cardioid Dynamic Microphone',
-          brand: 'Shure',
-          category: 'Electronics',
+          status: 'PENDING_PRICE_DROP',
+          quantity: 1,
           targetPrice: 350,
-          currentPrice: 399.00,
-          bestOfferUrl: 'https://example.com/shure',
-          sellerName: 'Synthetic Channel Beta',
-          status: 'WAITING_FOR_SIGNAL',
-          priority: 'MEDIUM',
-          notes: 'Awaiting seasonal holiday promotion drop; current trajectory suggests 10% dip in 14 days.',
-          addedAt: '2026-11-20T10:10:00Z',
+          snapshotCurrentPrice: 399.00,
+          snapshotPredictedPrice: 359.00,
+          expectedSavings: 40.00,
+          dropProbability: 0.64,
+          timingSignal: 'WAIT',
+          probabilityCalibrationStatus: 'CALIBRATED',
+          forecastEligibility: 'CONTINUOUS_CURVE_ELIGIBLE',
+          currency: 'USD',
+          createdAt: '2026-11-20T10:10:00Z',
           updatedAt: '2026-11-28T09:00:00Z',
         },
         {
           id: 'item-interface',
           planId: 'plan-audio-creator',
+          productId: 'prod-focusrite-2i2',
           productName: 'Focusrite Scarlett 2i2 4th Gen',
-          brand: 'Focusrite',
-          category: 'Electronics',
-          targetPrice: 160,
-          currentPrice: 159.99,
-          bestOfferUrl: 'https://example.com/focusrite',
-          sellerName: 'Synthetic Audio Store',
           status: 'PURCHASED',
-          priority: 'HIGH',
-          notes: 'Purchased on early Black Friday discount ($40 savings).',
-          addedAt: '2026-11-20T10:15:00Z',
+          quantity: 1,
+          targetPrice: 160,
+          snapshotCurrentPrice: 159.99,
+          expectedSavings: 70.00,
+          currency: 'USD',
+          purchasedAt: '2026-11-25T15:30:00Z',
+          createdAt: '2026-11-20T10:15:00Z',
           updatedAt: '2026-11-25T15:30:00Z',
         },
       ],
     },
     {
       id: 'plan-home-office',
-      title: 'Ergonomic Workspace 2026',
-      category: 'Home & Office',
-      targetDeadline: '2027-01-15',
-      maxBudget: 1500,
+      name: 'Ergonomic Workspace 2026',
+      description: 'Long-term office seating plan.',
+      budgetLimit: 1500,
       currency: 'USD',
-      status: 'PLANNING',
-      totalEstimatedSpend: 950.00,
-      projectedSavings: 150.00,
+      status: 'DRAFT',
+      totalEstimatedCost: 950.00,
+      totalExpectedSavings: null,
       createdAt: '2026-11-28T14:00:00Z',
       updatedAt: '2026-11-30T16:00:00Z',
       items: [
         {
           id: 'item-chair',
           planId: 'plan-home-office',
+          productId: 'prod-herman-embody',
           productName: 'Herman Miller Embody Ergonomic Chair',
-          brand: 'Herman Miller',
-          category: 'Home & Office',
+          status: 'PENDING_PRICE_DROP',
+          quantity: 1,
           targetPrice: 900,
-          currentPrice: 950.00,
-          sellerName: 'Synthetic Ergonomics Corp',
-          status: 'CONSIDERING',
-          priority: 'HIGH',
-          notes: 'Evaluating ergonomic ratings against Steelcase Gesture.',
-          addedAt: '2026-11-28T14:15:00Z',
+          snapshotCurrentPrice: 950.00,
+          currency: 'USD',
+          createdAt: '2026-11-28T14:15:00Z',
+          updatedAt: '2026-11-28T14:15:00Z',
         },
       ],
     },
@@ -1070,33 +1107,45 @@ function saveLocalShoppingPlans(plans: ShoppingPlan[]): void {
   inMemoryPlans = plans;
 }
 
+function recomputeDemoPlanAggregates(plan: ShoppingPlan): void {
+  const activeOrPurchased = plan.items.filter((it) => it.status !== 'REMOVED');
+  plan.totalEstimatedCost = Number(
+    activeOrPurchased
+      .reduce((acc, it) => acc + (it.snapshotCurrentPrice ?? it.targetPrice ?? 0) * (it.quantity || 1), 0)
+      .toFixed(2)
+  );
+  const withSavings = activeOrPurchased.filter((it) => it.expectedSavings !== undefined && it.expectedSavings !== null);
+  plan.totalExpectedSavings =
+    withSavings.length > 0
+      ? Number(withSavings.reduce((acc, it) => acc + (it.expectedSavings ?? 0) * (it.quantity || 1), 0).toFixed(2))
+      : null;
+}
+
+function resolveDemoTerminalStatus(plan: ShoppingPlan): void {
+  if (plan.items.length === 0) return;
+  const allTerminal = plan.items.every((it) => it.status === 'PURCHASED' || it.status === 'REMOVED');
+  if (!allTerminal) return;
+  const anyPurchased = plan.items.some((it) => it.status === 'PURCHASED');
+  plan.status = anyPurchased ? 'COMPLETED' : 'ARCHIVED';
+}
+
 function saveLocalShoppingPlan(data: CreateShoppingPlanDTO): ShoppingPlan {
   const plans = getLocalShoppingPlans();
   const id = `plan-${Date.now()}`;
   const now = new Date().toISOString();
   const newPlan: ShoppingPlan = {
     id,
-    title: data.title,
-    category: data.category,
-    targetDeadline: data.targetDeadline,
-    maxBudget: data.maxBudget,
-    currency: data.currency || 'USD',
-    status: 'ACTIVE',
-    items: (data.items || []).map((item, idx) => ({
-      ...item,
-      id: `item-${Date.now()}-${idx}`,
-      planId: id,
-      status: item.status || 'CONSIDERING',
-      addedAt: now,
-      updatedAt: now,
-    })),
-    totalEstimatedSpend: 0,
-    projectedSavings: 0,
+    name: data.name,
+    description: data.description ?? null,
+    budgetLimit: data.budgetLimit ?? null,
+    currency: 'USD',
+    status: 'DRAFT',
+    items: [],
+    totalEstimatedCost: 0,
+    totalExpectedSavings: null,
     createdAt: now,
     updatedAt: now,
   };
-
-  newPlan.totalEstimatedSpend = newPlan.items.reduce((acc, it) => acc + (it.currentPrice || it.targetPrice || 0), 0);
   plans.unshift(newPlan);
   saveLocalShoppingPlans(plans);
   return newPlan;
@@ -1109,10 +1158,9 @@ function updateLocalShoppingPlan(id: string, data: UpdateShoppingPlanDTO): Shopp
   const now = new Date().toISOString();
   const updated: ShoppingPlan = {
     ...plans[index],
-    ...(data.title !== undefined ? { title: data.title } : {}),
-    ...(data.category !== undefined ? { category: data.category } : {}),
-    ...(data.targetDeadline !== undefined ? { targetDeadline: data.targetDeadline } : {}),
-    ...(data.maxBudget !== undefined ? { maxBudget: data.maxBudget } : {}),
+    ...(data.name !== undefined ? { name: data.name } : {}),
+    ...(data.description !== undefined ? { description: data.description } : {}),
+    ...(data.budgetLimit !== undefined ? { budgetLimit: data.budgetLimit } : {}),
     ...(data.status !== undefined ? { status: data.status } : {}),
     updatedAt: now,
   };
@@ -1121,68 +1169,73 @@ function updateLocalShoppingPlan(id: string, data: UpdateShoppingPlanDTO): Shopp
   return updated;
 }
 
-function deleteLocalShoppingPlan(id: string): void {
-  const plans = getLocalShoppingPlans().filter(p => p.id !== id);
-  saveLocalShoppingPlans(plans);
-}
-
-function addLocalShoppingPlanItem(planId: string, item: CreateShoppingPlanItemDTO): ShoppingPlanItem {
+function addLocalShoppingPlanItem(planId: string, item: CreateShoppingPlanItemDTO): ShoppingPlan {
   const plans = getLocalShoppingPlans();
   const plan = plans.find(p => p.id === planId);
   if (!plan) throw new Error(`Shopping plan ${planId} not found`);
   const now = new Date().toISOString();
-  const newItem: ShoppingPlanItem = {
+  plan.items.push({
     id: `item-${Date.now()}`,
     planId,
-    productName: item.productName,
     productId: item.productId,
-    brand: item.brand,
-    category: item.category,
-    imageUrl: item.imageUrl,
-    targetPrice: item.targetPrice,
-    currentPrice: item.currentPrice,
-    bestOfferUrl: item.bestOfferUrl,
-    sellerName: item.sellerName || 'Synthetic Store',
-    status: item.status || 'CONSIDERING',
-    notes: item.notes,
-    priority: item.priority || 'MEDIUM',
-    addedAt: now,
+    productName: `Product ${item.productId.slice(0, 8)}`,
+    status: 'PENDING_PRICE_DROP',
+    quantity: item.quantity ?? 1,
+    targetPrice: item.targetPrice ?? null,
+    currency: 'USD',
+    createdAt: now,
     updatedAt: now,
-  };
-  plan.items.push(newItem);
-  plan.totalEstimatedSpend = plan.items.reduce((acc, it) => acc + (it.currentPrice || it.targetPrice || 0), 0);
+  });
+  recomputeDemoPlanAggregates(plan);
   plan.updatedAt = now;
   saveLocalShoppingPlans(plans);
-  return newItem;
+  return { ...plan, items: [...plan.items] };
 }
 
-function updateLocalShoppingPlanItem(planId: string, itemId: string, data: Partial<ShoppingPlanItem>): ShoppingPlanItem {
+function markLocalShoppingPlanItemPurchased(planId: string, itemId: string): ShoppingPlan {
   const plans = getLocalShoppingPlans();
   const plan = plans.find(p => p.id === planId);
   if (!plan) throw new Error(`Shopping plan ${planId} not found`);
-  const itemIndex = plan.items.findIndex(i => i.id === itemId);
-  if (itemIndex === -1) throw new Error(`Item ${itemId} not found in plan ${planId}`);
+  const item = plan.items.find(i => i.id === itemId);
+  if (!item) throw new Error(`Item ${itemId} not found in plan ${planId}`);
   const now = new Date().toISOString();
-  const updatedItem: ShoppingPlanItem = {
-    ...plan.items[itemIndex],
-    ...data,
-    updatedAt: now,
-  };
-  plan.items[itemIndex] = updatedItem;
-  plan.totalEstimatedSpend = plan.items.reduce((acc, it) => acc + (it.currentPrice || it.targetPrice || 0), 0);
+  item.status = 'PURCHASED';
+  item.purchasedAt = now;
+  item.updatedAt = now;
+  resolveDemoTerminalStatus(plan);
+  recomputeDemoPlanAggregates(plan);
   plan.updatedAt = now;
   saveLocalShoppingPlans(plans);
-  return updatedItem;
+  return { ...plan, items: [...plan.items] };
 }
 
-function removeLocalShoppingPlanItem(planId: string, itemId: string): void {
+function removeLocalShoppingPlanItem(planId: string, itemId: string): ShoppingPlan {
   const plans = getLocalShoppingPlans();
   const plan = plans.find(p => p.id === planId);
-  if (!plan) return;
-  plan.items = plan.items.filter(i => i.id !== itemId);
-  plan.totalEstimatedSpend = plan.items.reduce((acc, it) => acc + (it.currentPrice || it.targetPrice || 0), 0);
-  plan.updatedAt = new Date().toISOString();
+  if (!plan) throw new Error(`Shopping plan ${planId} not found`);
+  const item = plan.items.find(i => i.id === itemId);
+  if (!item) throw new Error(`Item ${itemId} not found in plan ${planId}`);
+  const now = new Date().toISOString();
+  item.status = 'REMOVED';
+  item.removedAt = now;
+  item.updatedAt = now;
+  resolveDemoTerminalStatus(plan);
+  recomputeDemoPlanAggregates(plan);
+  plan.updatedAt = now;
   saveLocalShoppingPlans(plans);
+  return { ...plan, items: [...plan.items] };
+}
+
+function recalculateLocalShoppingPlan(id: string): ShoppingPlan {
+  const plans = getLocalShoppingPlans();
+  const plan = plans.find(p => p.id === id);
+  if (!plan) throw new Error(`Shopping plan ${id} not found`);
+  const now = new Date().toISOString();
+  recomputeDemoPlanAggregates(plan);
+  plan.lastRecalculatedAt = now;
+  plan.updatedAt = now;
+  saveLocalShoppingPlans(plans);
+  return { ...plan, items: [...plan.items] };
 }
 
 

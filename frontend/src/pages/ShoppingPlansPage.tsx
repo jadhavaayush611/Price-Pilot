@@ -3,9 +3,9 @@ import { GlassPanel } from '../components/common/GlassPanel';
 import {
   ClipboardList,
   Plus,
-  Calendar,
+  RefreshCw,
   ShoppingBag,
-  Trash2,
+  Archive,
   X,
   Target,
   ShieldAlert,
@@ -39,6 +39,7 @@ export const ShoppingPlansPage: React.FC<ShoppingPlansPageProps> = ({
   const [backendErrorMessage, setBackendErrorMessage] = useState<string | null>(null);
   const [isDemoSandbox, setIsDemoSandbox] = useState<boolean>(initialDemoMode);
   const [mutationError, setMutationError] = useState<string | null>(null);
+  const [recalculating, setRecalculating] = useState<boolean>(false);
 
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(
     (initialPlans && initialPlans.length > 0) ? initialPlans[0].id : (initialDemoMode && plans.length > 0 ? plans[0].id : null)
@@ -52,22 +53,18 @@ export const ShoppingPlansPage: React.FC<ShoppingPlansPageProps> = ({
   const [isEditBudgetModalOpen, setIsEditBudgetModalOpen] = useState<boolean>(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  // Form states for new plan
-  const [newPlanTitle, setNewPlanTitle] = useState('');
-  const [newPlanCategory, setNewPlanCategory] = useState('Electronics');
+  // Form states for new plan (aligned to CreateShoppingPlanRequestDTO: name, description, budgetLimit)
+  const [newPlanName, setNewPlanName] = useState('');
+  const [newPlanDescription, setNewPlanDescription] = useState('');
   const [newPlanBudget, setNewPlanBudget] = useState('1000');
-  const [newPlanDeadline, setNewPlanDeadline] = useState('');
 
   // Form state for editing budget
   const [editBudgetAmount, setEditBudgetAmount] = useState('');
 
-  // Form states for new item
-  const [newItemName, setNewItemName] = useState('');
-  const [newItemBrand, setNewItemBrand] = useState('');
+  // Form states for new item (aligned to AddShoppingPlanItemRequestDTO: productId, quantity, targetPrice)
+  const [newItemProductId, setNewItemProductId] = useState('');
+  const [newItemQuantity, setNewItemQuantity] = useState('1');
   const [newItemTargetPrice, setNewItemTargetPrice] = useState('');
-  const [newItemCurrentPrice, setNewItemCurrentPrice] = useState('');
-  const [newItemPriority, setNewItemPriority] = useState<'LOW' | 'MEDIUM' | 'HIGH'>('MEDIUM');
-  const [newItemNotes, setNewItemNotes] = useState('');
 
   // Load plans on mount with strict server authority
   useEffect(() => {
@@ -102,7 +99,6 @@ export const ShoppingPlansPage: React.FC<ShoppingPlansPageProps> = ({
     };
   }, [initialPlans, initialDemoMode]);
 
-  // Explicit opt-in handler for offline demo sandbox
   const handleEnterDemoSandbox = () => {
     setIsDemoSandbox(true);
     const demoPlans = demoShoppingPlansStore.init();
@@ -112,13 +108,11 @@ export const ShoppingPlansPage: React.FC<ShoppingPlansPageProps> = ({
     }
   };
 
-  // Filtered plans
   const filteredPlans = useMemo(() => {
     if (statusFilter === 'ALL') return plans;
     return plans.filter(p => p.status === statusFilter);
   }, [plans, statusFilter]);
 
-  // Currently active selected plan
   const activePlan = useMemo(() => {
     return plans.find(p => p.id === selectedPlanId) || filteredPlans[0] || null;
   }, [plans, selectedPlanId, filteredPlans]);
@@ -126,67 +120,92 @@ export const ShoppingPlansPage: React.FC<ShoppingPlansPageProps> = ({
   // Handler: Create Plan
   const handleCreatePlan = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newPlanTitle.trim()) {
-      setActionError('Plan title is required');
+    if (!newPlanName.trim()) {
+      setActionError('Plan name is required');
       return;
     }
-    const budgetNum = parseFloat(newPlanBudget);
-    if (!Number.isFinite(budgetNum) || budgetNum <= 0) {
-      setActionError('Valid positive budget is required');
+    const budgetNum = newPlanBudget.trim() ? parseFloat(newPlanBudget) : undefined;
+    if (budgetNum !== undefined && (!Number.isFinite(budgetNum) || budgetNum <= 0)) {
+      setActionError('Budget limit must be positive');
       return;
     }
 
-    // Currency normalization: convert user-entered ceiling budget from active display currency into base USD
-    const maxBudgetInUsd = convertToUsd(budgetNum, currency);
+    const budgetInUsd = budgetNum !== undefined ? Number(convertToUsd(budgetNum, currency).toFixed(2)) : undefined;
 
     try {
       const payload: CreateShoppingPlanDTO = {
-        title: newPlanTitle.trim(),
-        category: newPlanCategory.trim(),
-        maxBudget: Number(maxBudgetInUsd.toFixed(2)),
-        targetDeadline: newPlanDeadline || undefined,
-        currency: 'USD',
+        name: newPlanName.trim(),
+        description: newPlanDescription.trim() || undefined,
+        budgetLimit: budgetInUsd,
       };
 
-      let created: ShoppingPlan;
-      if (isDemoSandbox) {
-        created = demoShoppingPlansStore.createPlan(payload);
-      } else {
-        created = await apiService.createShoppingPlan(payload);
-      }
+      const created = isDemoSandbox
+        ? demoShoppingPlansStore.createPlan(payload)
+        : await apiService.createShoppingPlan(payload);
 
       setPlans(prev => [created, ...prev]);
       setSelectedPlanId(created.id);
       setIsCreateModalOpen(false);
-      setNewPlanTitle('');
+      setNewPlanName('');
+      setNewPlanDescription('');
       setNewPlanBudget('1000');
-      setNewPlanDeadline('');
       setActionError(null);
     } catch (err: unknown) {
-      const errorObj = err as { message?: string };
-      setActionError(errorObj.message || 'Server rejected plan creation. Persistence not confirmed.');
+      const errorObj = err as { response?: { data?: { message?: string } }; message?: string };
+      setActionError(errorObj.response?.data?.message || errorObj.message || 'Server rejected plan creation.');
     }
   };
 
-  // Handler: Update Plan Status
+  // Handler: Update Plan Status (PATCH /api/v1/shopping-plans/{id})
   const handleUpdatePlanStatus = async (planId: string, nextStatus: ShoppingPlanStatus) => {
     try {
-      let updated: ShoppingPlan;
-      if (isDemoSandbox) {
-        updated = demoShoppingPlansStore.updatePlan(planId, { status: nextStatus });
-      } else {
-        updated = await apiService.updateShoppingPlan(planId, { status: nextStatus });
-      }
+      const updated = isDemoSandbox
+        ? demoShoppingPlansStore.updatePlan(planId, { status: nextStatus })
+        : await apiService.updateShoppingPlan(planId, { status: nextStatus });
+
       setPlans(prev => prev.map(p => p.id === planId ? updated : p));
       setMutationError(null);
     } catch (err: unknown) {
-      const errorObj = err as { message?: string };
-      console.error('Failed to update plan status:', err);
-      setMutationError(errorObj.message || 'Server rejected plan status update. Previous state preserved.');
+      const errorObj = err as { response?: { data?: { message?: string } }; message?: string };
+      setMutationError(errorObj.response?.data?.message || errorObj.message || 'Server rejected plan status update.');
     }
   };
 
-  // Handler: Update Plan Budget
+  // Handler: Archive Plan (PATCH /api/v1/shopping-plans/{id} with { status: 'ARCHIVED' })
+  const handleArchivePlan = async (planId: string) => {
+    if (!window.confirm('Archive this shopping plan? Archived plans are terminal and read-only.')) return;
+    try {
+      const updated = isDemoSandbox
+        ? demoShoppingPlansStore.archivePlan(planId)
+        : await apiService.archiveShoppingPlan(planId);
+
+      setPlans(prev => prev.map(p => p.id === planId ? updated : p));
+      setMutationError(null);
+    } catch (err: unknown) {
+      const errorObj = err as { response?: { data?: { message?: string } }; message?: string };
+      setMutationError(errorObj.response?.data?.message || errorObj.message || 'Server rejected plan archival.');
+    }
+  };
+
+  // Handler: Recalculate Plan (POST /api/v1/shopping-plans/{id}/recalculate)
+  const handleRecalculatePlan = async (planId: string) => {
+    setRecalculating(true);
+    try {
+      const updated = isDemoSandbox
+        ? demoShoppingPlansStore.recalculatePlan(planId)
+        : await apiService.recalculateShoppingPlan(planId);
+
+      setPlans(prev => prev.map(p => p.id === planId ? updated : p));
+      setMutationError(null);
+    } catch (err: unknown) {
+      const errorObj = err as { response?: { data?: { message?: string } }; message?: string };
+      setMutationError(errorObj.response?.data?.message || errorObj.message || 'Server rejected plan recalculation.');
+    } finally {
+      setRecalculating(false);
+    }
+  };
+
+  // Handler: Update Plan Budget (PATCH /api/v1/shopping-plans/{id})
   const handleUpdateBudget = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activePlan) return;
@@ -195,221 +214,153 @@ export const ShoppingPlansPage: React.FC<ShoppingPlansPageProps> = ({
       setActionError('Valid positive budget is required');
       return;
     }
-    const maxBudgetInUsd = convertToUsd(budgetNum, currency);
+    const budgetInUsd = Number(convertToUsd(budgetNum, currency).toFixed(2));
     try {
-      let updated: ShoppingPlan;
-      if (isDemoSandbox) {
-        updated = demoShoppingPlansStore.updatePlan(activePlan.id, { maxBudget: Number(maxBudgetInUsd.toFixed(2)) });
-      } else {
-        updated = await apiService.updateShoppingPlan(activePlan.id, { maxBudget: Number(maxBudgetInUsd.toFixed(2)) });
-      }
+      const updated = isDemoSandbox
+        ? demoShoppingPlansStore.updatePlan(activePlan.id, { budgetLimit: budgetInUsd })
+        : await apiService.updateShoppingPlan(activePlan.id, { budgetLimit: budgetInUsd });
+
       setPlans(prev => prev.map(p => p.id === activePlan.id ? updated : p));
       setIsEditBudgetModalOpen(false);
       setMutationError(null);
       setActionError(null);
     } catch (err: unknown) {
-      const errorObj = err as { message?: string };
-      setActionError(errorObj.message || 'Server rejected plan budget update. Previous budget preserved.');
+      const errorObj = err as { response?: { data?: { message?: string } }; message?: string };
+      setActionError(errorObj.response?.data?.message || errorObj.message || 'Server rejected budget update.');
     }
   };
 
-  // Handler: Delete Plan
-  const handleDeletePlan = async (planId: string) => {
-    if (!window.confirm('Are you sure you want to delete this shopping plan?')) return;
-    try {
-      if (isDemoSandbox) {
-        demoShoppingPlansStore.deletePlan(planId);
-      } else {
-        await apiService.deleteShoppingPlan(planId);
-      }
-      setPlans(prev => prev.filter(p => p.id !== planId));
-      if (selectedPlanId === planId) {
-        setSelectedPlanId(null);
-      }
-      setMutationError(null);
-    } catch (err: unknown) {
-      const errorObj = err as { message?: string };
-      console.error('Failed to delete plan:', err);
-      setMutationError(errorObj.message || 'Server rejected plan deletion. Previous state preserved.');
-    }
-  };
-
-  // Handler: Add Item to Plan
+  // Handler: Add Item to Plan (POST /api/v1/shopping-plans/{id}/items)
   const handleAddItem = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activePlan) return;
-    if (!newItemName.trim()) {
-      setActionError('Item name is required');
+    if (!newItemProductId.trim()) {
+      setActionError('Catalog product ID (UUID) is required');
+      return;
+    }
+    const qty = parseInt(newItemQuantity, 10);
+    if (!Number.isFinite(qty) || qty < 1) {
+      setActionError('Quantity must be at least 1');
       return;
     }
 
     try {
       const targetP = parseFloat(newItemTargetPrice);
-      const currentP = parseFloat(newItemCurrentPrice);
-
-      // Currency normalization: normalize target & current prices to base USD
       const targetPriceInUsd = Number.isFinite(targetP) && targetP > 0
         ? Number(convertToUsd(targetP, currency).toFixed(2))
         : undefined;
-      const currentPriceInUsd = Number.isFinite(currentP) && currentP > 0
-        ? Number(convertToUsd(currentP, currency).toFixed(2))
-        : undefined;
 
       const itemDTO: CreateShoppingPlanItemDTO = {
-        productName: newItemName.trim(),
-        brand: newItemBrand.trim() || undefined,
+        productId: newItemProductId.trim(),
+        quantity: qty,
         targetPrice: targetPriceInUsd,
-        currentPrice: currentPriceInUsd,
-        priority: newItemPriority,
-        notes: newItemNotes.trim() || undefined,
-        status: 'CONSIDERING',
       };
 
-      let newItem;
-      if (isDemoSandbox) {
-        newItem = demoShoppingPlansStore.addItem(activePlan.id, itemDTO);
-      } else {
-        newItem = await apiService.addShoppingPlanItem(activePlan.id, itemDTO);
-      }
+      const updatedPlan = isDemoSandbox
+        ? demoShoppingPlansStore.addItem(activePlan.id, itemDTO)
+        : await apiService.addShoppingPlanItem(activePlan.id, itemDTO);
 
-      setPlans(prev => prev.map(p => {
-        if (p.id !== activePlan.id) return p;
-        const updatedItems = [...p.items, newItem];
-        const newSpend = updatedItems.reduce((acc, it) => acc + (it.currentPrice || it.targetPrice || 0), 0);
-        return {
-          ...p,
-          items: updatedItems,
-          totalEstimatedSpend: newSpend,
-        };
-      }));
-
+      setPlans(prev => prev.map(p => p.id === activePlan.id ? updatedPlan : p));
       setIsAddItemModalOpen(false);
-      setNewItemName('');
-      setNewItemBrand('');
+      setNewItemProductId('');
+      setNewItemQuantity('1');
       setNewItemTargetPrice('');
-      setNewItemCurrentPrice('');
-      setNewItemNotes('');
       setActionError(null);
     } catch (err: unknown) {
-      const errorObj = err as { message?: string };
-      setActionError(errorObj.message || 'Failed to add item. Server persistence not confirmed.');
+      const errorObj = err as { response?: { data?: { message?: string } }; message?: string };
+      setActionError(errorObj.response?.data?.message || errorObj.message || 'Failed to add item to plan.');
     }
   };
 
-  // Handler: Update Item Status
-  const handleUpdateItemStatus = async (itemId: string, nextStatus: ShoppingPlanItemStatus) => {
+  // Handler: Mark Item Purchased (POST /api/v1/shopping-plans/{id}/items/{itemId}/purchase)
+  const handleMarkItemPurchased = async (itemId: string) => {
     if (!activePlan) return;
     try {
-      let updatedItem;
-      if (isDemoSandbox) {
-        updatedItem = demoShoppingPlansStore.updateItem(activePlan.id, itemId, { status: nextStatus });
-      } else {
-        updatedItem = await apiService.updateShoppingPlanItem(activePlan.id, itemId, { status: nextStatus });
-      }
+      const updatedPlan = isDemoSandbox
+        ? demoShoppingPlansStore.markItemPurchased(activePlan.id, itemId)
+        : await apiService.markShoppingPlanItemPurchased(activePlan.id, itemId);
 
-      setPlans(prev => prev.map(p => {
-        if (p.id !== activePlan.id) return p;
-        return {
-          ...p,
-          items: p.items.map(it => it.id === itemId ? updatedItem : it),
-        };
-      }));
+      setPlans(prev => prev.map(p => p.id === activePlan.id ? updatedPlan : p));
       setMutationError(null);
     } catch (err: unknown) {
-      const errorObj = err as { message?: string };
-      console.error('Failed to update item status:', err);
-      setMutationError(errorObj.message || 'Server rejected item status update. Previous state preserved.');
+      const errorObj = err as { response?: { data?: { message?: string } }; message?: string };
+      setMutationError(errorObj.response?.data?.message || errorObj.message || 'Server rejected purchase transition.');
     }
   };
 
-  // Handler: Remove Item
+  // Handler: Remove Item (DELETE /api/v1/shopping-plans/{id}/items/{itemId})
   const handleRemoveItem = async (itemId: string) => {
     if (!activePlan) return;
     try {
-      if (isDemoSandbox) {
-        demoShoppingPlansStore.removeItem(activePlan.id, itemId);
-      } else {
-        await apiService.removeShoppingPlanItem(activePlan.id, itemId);
-      }
+      const updatedPlan = isDemoSandbox
+        ? demoShoppingPlansStore.removeItem(activePlan.id, itemId)
+        : await apiService.removeShoppingPlanItem(activePlan.id, itemId);
 
-      setPlans(prev => prev.map(p => {
-        if (p.id !== activePlan.id) return p;
-        const updatedItems = p.items.filter(it => it.id !== itemId);
-        const newSpend = updatedItems.reduce((acc, it) => acc + (it.currentPrice || it.targetPrice || 0), 0);
-        return {
-          ...p,
-          items: updatedItems,
-          totalEstimatedSpend: newSpend,
-        };
-      }));
+      setPlans(prev => prev.map(p => p.id === activePlan.id ? updatedPlan : p));
       setMutationError(null);
     } catch (err: unknown) {
-      const errorObj = err as { message?: string };
-      console.error('Failed to remove item:', err);
-      setMutationError(errorObj.message || 'Server rejected item removal. Previous state preserved.');
+      const errorObj = err as { response?: { data?: { message?: string } }; message?: string };
+      setMutationError(errorObj.response?.data?.message || errorObj.message || 'Server rejected item removal.');
     }
   };
 
-  // Helpers: Status Badge Renderers
   const renderPlanStatusBadge = (status: ShoppingPlanStatus) => {
     switch (status) {
+      case 'DRAFT':
+        return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">Draft</span>;
       case 'ACTIVE':
         return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">Active</span>;
-      case 'PLANNING':
-        return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">Planning</span>;
+      case 'PAUSED':
+        return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">Paused</span>;
       case 'COMPLETED':
         return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Completed</span>;
       case 'ARCHIVED':
         return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-zinc-500/15 text-zinc-300 border border-zinc-500/30">Archived</span>;
-      case 'CANCELLED':
-        return <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30">Cancelled</span>;
     }
   };
 
   const renderItemStatusBadge = (status: ShoppingPlanItemStatus) => {
     switch (status) {
-      case 'READY_TO_BUY':
-        return <span className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 animate-pulse">Ready to Buy</span>;
-      case 'WAITING_FOR_SIGNAL':
-        return <span className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">Waiting for Signal</span>;
-      case 'CONSIDERING':
-        return <span className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">Considering</span>;
+      case 'BUY_NOW_RECOMMENDED':
+        return <span className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">Buy Now Recommended</span>;
+      case 'PENDING_PRICE_DROP':
+        return <span className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">Pending Price Drop</span>;
       case 'PURCHASED':
         return <span className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-teal-500/15 text-teal-300 border border-teal-500/30">Purchased</span>;
-      case 'REJECTED':
-        return <span className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-zinc-700/30 text-zinc-400 border border-zinc-700/50">Discarded</span>;
+      case 'REMOVED':
+        return <span className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-zinc-700/30 text-zinc-400 border border-zinc-700/50">Removed</span>;
     }
   };
 
-  // Spend and Budget calculations (canonically stored in base USD and converted for display)
-  const totalSpend = activePlan ? getDisplayPrice(activePlan.totalEstimatedSpend || 0, currency) : 0;
-  const maxBudget = activePlan ? getDisplayPrice(activePlan.maxBudget, currency) : 0;
-  const budgetRatio = maxBudget > 0 ? Math.min(totalSpend / maxBudget, 1.5) : 0;
-  const isOverBudget = maxBudget > 0 && totalSpend > maxBudget;
-  const remainingBudget = maxBudget - totalSpend;
+  const totalCost = activePlan ? getDisplayPrice(activePlan.totalEstimatedCost || 0, currency) : 0;
+  const budgetLimit = activePlan?.budgetLimit != null ? getDisplayPrice(activePlan.budgetLimit, currency) : 0;
+  const budgetRatio = budgetLimit > 0 ? Math.min(totalCost / budgetLimit, 1.5) : 0;
+  const isOverBudget = budgetLimit > 0 && totalCost > budgetLimit;
+  const remainingBudget = budgetLimit - totalCost;
+  const planAllowsMutations = activePlan
+    ? activePlan.status === 'DRAFT' || activePlan.status === 'ACTIVE' || activePlan.status === 'PAUSED'
+    : false;
 
   return (
     <div className="flex flex-col gap-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
-      {/* Top Banner / Hero */}
+      {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--glass-border)] pb-6">
-        <div>
-          <div className="flex items-center gap-3">
-            <div className="p-3 rounded-2xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 shadow-glow-indigo/20">
-              <ClipboardList className="w-6 h-6" />
+        <div className="flex items-center gap-3">
+          <div className="p-3 rounded-2xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 shadow-glow-indigo/20">
+            <ClipboardList className="w-6 h-6" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--color-foreground)]">
+                Shopping Plans &amp; Shortlists
+              </h1>
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                ADR-11 Spec
+              </span>
             </div>
-            <div>
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--color-foreground)]">
-                  Shopping Plans &amp; Shortlists
-                </h1>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
-                  ADR-11 Spec
-                </span>
-              </div>
-              <p className="text-xs sm:text-sm text-[var(--color-muted-foreground)] mt-1">
-                Strategic purchase orchestration, algorithmic signals, and multi-item budget planning.
-              </p>
-            </div>
+            <p className="text-xs sm:text-sm text-[var(--color-muted-foreground)] mt-1">
+              Structured shopping plans, calibrated purchase recommendations, and canonical lifecycle tracking.
+            </p>
           </div>
         </div>
 
@@ -432,13 +383,12 @@ export const ShoppingPlansPage: React.FC<ShoppingPlansPageProps> = ({
         </div>
       </div>
 
-      {/* Explicit Demo Sandbox Warning Banner */}
       {isDemoSandbox && (
         <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-300">
           <div className="flex items-center gap-2.5">
             <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0" />
             <span>
-              <strong>Demo Sandbox Mode (Local Only):</strong> The backend service is currently offline. All plans and edits are stored temporarily in browser memory and are <strong>NOT</strong> saved to your PricePilot account.
+              <strong>Demo Sandbox Mode (Local Only):</strong> Plans and edits are stored temporarily in browser memory and are <strong>NOT</strong> saved to your PricePilot account.
             </span>
           </div>
           <span className="font-mono text-[10px] uppercase font-bold shrink-0">
@@ -447,7 +397,6 @@ export const ShoppingPlansPage: React.FC<ShoppingPlansPageProps> = ({
         </div>
       )}
 
-      {/* Main Content Layout */}
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-pulse">
           <div className="h-96 rounded-2xl bg-[var(--surface-muted)]/50 border border-[var(--border-subtle)]" />
@@ -459,43 +408,31 @@ export const ShoppingPlansPage: React.FC<ShoppingPlansPageProps> = ({
             <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400">
               <ShieldAlert className="w-8 h-8" />
             </div>
-            <h3 className="text-lg font-bold text-[var(--color-foreground)]">
+            <h2 className="text-lg font-bold text-[var(--color-foreground)]">
               Shopping Plans Service Unavailable
-            </h3>
-            <p className="text-xs sm:text-sm text-[var(--color-muted-foreground)] leading-relaxed">
-              The backend shopping plans service (/api/v1/shopping-plans) is not yet active on the server.
-              Server persistence and synchronization cannot be confirmed at this time.
+            </h2>
+            <p className="text-xs text-[var(--color-muted-foreground)] leading-relaxed">
+              {backendErrorMessage || 'Could not reach the backend shopping plans API.'}
             </p>
-            {backendErrorMessage && (
-              <span className="font-mono text-[11px] text-amber-400/80 bg-amber-500/5 px-3 py-1 rounded-lg border border-amber-500/20">
-                {backendErrorMessage}
-              </span>
-            )}
-            <div className="flex items-center gap-3 pt-2">
-              <button
-                type="button"
-                onClick={handleEnterDemoSandbox}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 hover:bg-cyan-500/30 transition-all cursor-pointer"
-              >
-                Explore Offline Demo Sandbox
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleEnterDemoSandbox}
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 cursor-pointer"
+            >
+              Open Demo Sandbox
+            </button>
           </div>
         </GlassPanel>
       ) : plans.length === 0 ? (
-        <GlassPanel variant="default" className="p-12 text-center border-dashed border-[var(--border-subtle)]">
+        <GlassPanel variant="default" className="p-10 text-center">
           <div className="max-w-md mx-auto flex flex-col items-center gap-4">
-            <div className="p-4 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-400">
-              <ClipboardList className="w-8 h-8" />
-            </div>
-            <h3 className="text-base font-bold text-[var(--color-foreground)]">No Shopping Plans Yet</h3>
-            <p className="text-xs text-[var(--color-muted-foreground)] leading-relaxed">
-              Create a target shopping plan with a spending ceiling and deadline. Add products to receive timing signals when prices dip into your buy zone.
+            <p className="text-sm text-[var(--color-muted-foreground)]">
+              You have no structured shopping plans yet.
             </p>
             <button
               type="button"
               onClick={() => setIsCreateModalOpen(true)}
-              className="mt-2 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-cyan-500 hover:bg-cyan-400 text-black shadow-glow-cyan/30 transition-all cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-cyan-500 hover:bg-cyan-400 text-black cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Create First Plan</span>
@@ -504,14 +441,13 @@ export const ShoppingPlansPage: React.FC<ShoppingPlansPageProps> = ({
         </GlassPanel>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left Column: Plans List & Filters (4 cols) */}
+          {/* Left Column: Plans List */}
           <div className="lg:col-span-4 flex flex-col gap-4">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold uppercase tracking-wider text-[var(--color-muted-foreground)] font-mono">
                 Your Plans ({filteredPlans.length})
               </h2>
 
-              {/* Status filter dropdown */}
               <select
                 aria-label="Filter plans by status"
                 value={statusFilter}
@@ -519,10 +455,10 @@ export const ShoppingPlansPage: React.FC<ShoppingPlansPageProps> = ({
                 className="bg-[var(--surface-muted)] border border-[var(--border-subtle)] rounded-lg text-[11px] font-mono px-2.5 py-1 text-[var(--color-foreground)] focus:outline-none focus:border-cyan-500"
               >
                 <option value="ALL">All Statuses</option>
+                <option value="DRAFT">Draft</option>
                 <option value="ACTIVE">Active</option>
-                <option value="PLANNING">Planning</option>
+                <option value="PAUSED">Paused</option>
                 <option value="COMPLETED">Completed</option>
-                <option value="CANCELLED">Cancelled</option>
                 <option value="ARCHIVED">Archived</option>
               </select>
             </div>
@@ -530,8 +466,8 @@ export const ShoppingPlansPage: React.FC<ShoppingPlansPageProps> = ({
             <div className="flex flex-col gap-3">
               {filteredPlans.map((plan) => {
                 const isSelected = plan.id === activePlan?.id;
-                const planSpend = getDisplayPrice(plan.totalEstimatedSpend || 0, currency);
-                const planBudget = getDisplayPrice(plan.maxBudget, currency);
+                const planSpend = getDisplayPrice(plan.totalEstimatedCost || 0, currency);
+                const planBudget = plan.budgetLimit != null ? getDisplayPrice(plan.budgetLimit, currency) : null;
 
                 return (
                   <button
@@ -546,13 +482,13 @@ export const ShoppingPlansPage: React.FC<ShoppingPlansPageProps> = ({
                   >
                     <div className="flex items-start justify-between gap-2 mb-2">
                       <span className="text-xs font-mono text-[var(--color-muted-foreground)] uppercase">
-                        {plan.category}
+                        {plan.currency}
                       </span>
                       {renderPlanStatusBadge(plan.status)}
                     </div>
 
                     <h3 className="text-sm font-bold text-[var(--color-foreground)] tracking-tight line-clamp-1 mb-2">
-                      {plan.title}
+                      {plan.name}
                     </h3>
 
                     <div className="flex items-center justify-between text-xs font-mono pt-2 border-t border-[var(--border-subtle)]/50">
@@ -560,7 +496,8 @@ export const ShoppingPlansPage: React.FC<ShoppingPlansPageProps> = ({
                         {plan.items.length} {plan.items.length === 1 ? 'item' : 'items'}
                       </span>
                       <span className="font-bold text-cyan-300">
-                        {formatPrice(planSpend, currency)} / {formatPrice(planBudget, currency)}
+                        {formatPrice(planSpend, currency)}
+                        {planBudget !== null ? ` / ${formatPrice(planBudget, currency)}` : ''}
                       </span>
                     </div>
                   </button>
@@ -569,10 +506,9 @@ export const ShoppingPlansPage: React.FC<ShoppingPlansPageProps> = ({
             </div>
           </div>
 
-          {/* Right Column: Active Plan Detail & Shortlist (8 cols) */}
+          {/* Right Column: Active Plan Detail */}
           {activePlan && (
             <div className="lg:col-span-8 flex flex-col gap-6">
-              {/* Mutation Error Notification Banner */}
               {mutationError && (
                 <div className="p-3.5 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300 flex items-center justify-between gap-3">
                   <span>{mutationError}</span>
@@ -587,23 +523,38 @@ export const ShoppingPlansPage: React.FC<ShoppingPlansPageProps> = ({
                 </div>
               )}
 
-              {/* Plan Overview Glass Card */}
               <GlassPanel variant="glow-indigo" className="p-6 flex flex-col gap-5 border border-indigo-500/20">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
                   <div>
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="text-xs font-mono uppercase text-indigo-400">{activePlan.category}</span>
+                      <span className="text-xs font-mono uppercase text-indigo-400">{activePlan.currency}</span>
                       <span>&bull;</span>
                       {renderPlanStatusBadge(activePlan.status)}
                     </div>
                     <h2 className="text-xl font-bold text-[var(--color-foreground)] tracking-tight">
-                      {activePlan.title}
+                      {activePlan.name}
                     </h2>
+                    {activePlan.description && (
+                      <p className="text-xs text-[var(--color-muted-foreground)] mt-1">
+                        {activePlan.description}
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
-                    {/* Status Actions */}
-                    {activePlan.status === 'PLANNING' && (
+                    {planAllowsMutations && (
+                      <button
+                        type="button"
+                        disabled={recalculating}
+                        onClick={() => handleRecalculatePlan(activePlan.id)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 hover:bg-cyan-500/30 transition-all cursor-pointer disabled:opacity-50"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${recalculating ? 'animate-spin' : ''}`} />
+                        <span>{recalculating ? 'Recalculating...' : 'Recalculate'}</span>
+                      </button>
+                    )}
+
+                    {(activePlan.status === 'DRAFT' || activePlan.status === 'PAUSED') && (
                       <button
                         type="button"
                         onClick={() => handleUpdatePlanStatus(activePlan.id, 'ACTIVE')}
@@ -613,93 +564,112 @@ export const ShoppingPlansPage: React.FC<ShoppingPlansPageProps> = ({
                       </button>
                     )}
                     {activePlan.status === 'ACTIVE' && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleUpdatePlanStatus(activePlan.id, 'PAUSED')}
+                          className="px-3 py-1.5 text-xs font-bold rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 transition-all cursor-pointer"
+                        >
+                          Pause
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleUpdatePlanStatus(activePlan.id, 'COMPLETED')}
+                          className="px-3 py-1.5 text-xs font-bold rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 transition-all cursor-pointer"
+                        >
+                          Mark Completed
+                        </button>
+                      </>
+                    )}
+                    {activePlan.status !== 'ARCHIVED' && (
                       <button
                         type="button"
-                        onClick={() => handleUpdatePlanStatus(activePlan.id, 'COMPLETED')}
-                        className="px-3 py-1.5 text-xs font-bold rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 transition-all cursor-pointer"
+                        onClick={() => handleArchivePlan(activePlan.id)}
+                        className="p-2 text-xs rounded-xl bg-zinc-500/10 text-zinc-300 border border-zinc-500/30 hover:bg-zinc-500/20 transition-all cursor-pointer"
+                        title="Archive Plan"
+                        aria-label="Archive Plan"
                       >
-                        Mark Completed
+                        <Archive className="w-4 h-4" />
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => handleDeletePlan(activePlan.id)}
-                      className="p-2 text-xs rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/30 hover:bg-rose-500/20 transition-all cursor-pointer"
-                      title="Delete Plan"
-                      aria-label="Delete Plan"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
                   </div>
                 </div>
 
                 {/* Plan Metrics Grid */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="p-3 rounded-xl bg-[var(--surface-muted)]/70 border border-[var(--border-subtle)]">
-                    <span className="text-[10px] font-mono text-[var(--color-muted-foreground)] uppercase block">Estimated Spend</span>
+                    <span className="text-[10px] font-mono text-[var(--color-muted-foreground)] uppercase block">Estimated Cost</span>
                     <span className={`text-base font-bold font-mono ${isOverBudget ? 'text-rose-400' : 'text-cyan-300'}`}>
-                      {formatPrice(totalSpend, currency)}
+                      {formatPrice(totalCost, currency)}
                     </span>
                   </div>
 
                   <div className="p-3 rounded-xl bg-[var(--surface-muted)]/70 border border-[var(--border-subtle)] flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-mono text-[var(--color-muted-foreground)] uppercase block">Ceiling Budget</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditBudgetAmount(getDisplayPrice(activePlan.maxBudget, currency).toString());
-                            setActionError(null);
-                            setIsEditBudgetModalOpen(true);
-                          }}
-                          className="text-[10px] font-mono text-cyan-400 hover:text-cyan-300 underline cursor-pointer"
-                          title="Edit Ceiling Budget"
-                        >
-                          Edit
-                        </button>
+                        <span className="text-[10px] font-mono text-[var(--color-muted-foreground)] uppercase block">Budget Limit</span>
+                        {activePlan.status !== 'ARCHIVED' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditBudgetAmount(budgetLimit > 0 ? budgetLimit.toString() : '');
+                              setActionError(null);
+                              setIsEditBudgetModalOpen(true);
+                            }}
+                            className="text-[10px] font-mono text-cyan-400 hover:text-cyan-300 underline cursor-pointer"
+                            title="Edit Budget Limit"
+                          >
+                            Edit
+                          </button>
+                        )}
                       </div>
                       <span className="text-base font-bold font-mono text-[var(--color-foreground)]">
-                        {formatPrice(maxBudget, currency)}
+                        {budgetLimit > 0 ? formatPrice(budgetLimit, currency) : 'Unassigned'}
                       </span>
                     </div>
                   </div>
 
                   <div className="p-3 rounded-xl bg-[var(--surface-muted)]/70 border border-[var(--border-subtle)]">
-                    <span className="text-[10px] font-mono text-[var(--color-muted-foreground)] uppercase block">Buffer / Remaining</span>
-                    <span className={`text-base font-bold font-mono ${remainingBudget >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                      {remainingBudget >= 0 ? `+${formatPrice(remainingBudget, currency)}` : `-${formatPrice(Math.abs(remainingBudget), currency)}`}
+                    <span className="text-[10px] font-mono text-[var(--color-muted-foreground)] uppercase block">Expected Savings</span>
+                    <span className="text-base font-bold font-mono text-emerald-400">
+                      {activePlan.totalExpectedSavings != null
+                        ? formatPrice(getDisplayPrice(activePlan.totalExpectedSavings, currency), currency)
+                        : 'Unavailable'}
                     </span>
                   </div>
 
                   <div className="p-3 rounded-xl bg-[var(--surface-muted)]/70 border border-[var(--border-subtle)]">
-                    <span className="text-[10px] font-mono text-[var(--color-muted-foreground)] uppercase block">Target Deadline</span>
-                    <span className="text-xs font-bold font-mono text-purple-300 flex items-center gap-1 mt-1">
-                      <Calendar className="w-3.5 h-3.5" />
-                      {activePlan.targetDeadline || 'Flexible'}
+                    <span className="text-[10px] font-mono text-[var(--color-muted-foreground)] uppercase block">Budget Buffer</span>
+                    <span className={`text-base font-bold font-mono ${budgetLimit <= 0 ? 'text-[var(--color-muted-foreground)]' : remainingBudget >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                      {budgetLimit <= 0
+                        ? 'N/A'
+                        : remainingBudget >= 0
+                        ? `+${formatPrice(remainingBudget, currency)}`
+                        : `-${formatPrice(Math.abs(remainingBudget), currency)}`}
                     </span>
                   </div>
                 </div>
 
-                {/* Budget Progress Bar */}
-                <div className="space-y-1.5">
-                  <div className="flex justify-between text-xs font-mono text-[var(--color-muted-foreground)]">
-                    <span>Budget Allocation</span>
-                    <span className={isOverBudget ? 'text-rose-400 font-bold' : 'text-cyan-300'}>
-                      {((budgetRatio) * 100).toFixed(0)}%
-                    </span>
+                {budgetLimit > 0 && (
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between text-xs font-mono text-[var(--color-muted-foreground)]">
+                      <span>Budget Allocation</span>
+                      <span className={isOverBudget ? 'text-rose-400 font-bold' : 'text-cyan-300'}>
+                        {(budgetRatio * 100).toFixed(0)}%
+                      </span>
+                    </div>
+                    <div className="h-2 w-full bg-[var(--surface-primary)] rounded-full overflow-hidden border border-[var(--border-subtle)]">
+                      <div
+                        className={`h-full transition-all duration-500 rounded-full ${
+                          isOverBudget
+                            ? 'bg-gradient-to-r from-amber-500 to-rose-500'
+                            : 'bg-gradient-to-r from-cyan-500 to-indigo-500'
+                        }`}
+                        style={{ width: `${Math.min(budgetRatio * 100, 100)}%` }}
+                      />
+                    </div>
                   </div>
-                  <div className="h-2 w-full bg-[var(--surface-primary)] rounded-full overflow-hidden border border-[var(--border-subtle)]">
-                    <div
-                      className={`h-full transition-all duration-500 rounded-full ${
-                        isOverBudget
-                          ? 'bg-gradient-to-r from-amber-500 to-rose-500'
-                          : 'bg-gradient-to-r from-cyan-500 to-indigo-500'
-                      }`}
-                      style={{ width: `${Math.min(budgetRatio * 100, 100)}%` }}
-                    />
-                  </div>
-                </div>
+                )}
               </GlassPanel>
 
               {/* Items Shortlist Section */}
@@ -712,34 +682,38 @@ export const ShoppingPlansPage: React.FC<ShoppingPlansPageProps> = ({
                     </h3>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setIsAddItemModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 hover:bg-cyan-500/30 transition-all cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add Item</span>
-                  </button>
-                </div>
-
-                {/* Items List */}
-                {activePlan.items.length === 0 ? (
-                  <div className="p-8 border border-dashed border-[var(--border-subtle)] rounded-2xl bg-[var(--surface-muted)]/40 text-center space-y-2">
-                    <p className="text-xs text-[var(--color-muted-foreground)]">No items added to this shortlist yet.</p>
+                  {planAllowsMutations && (
                     <button
                       type="button"
                       onClick={() => setIsAddItemModalOpen(true)}
-                      className="text-xs font-bold text-cyan-400 hover:text-cyan-300 transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 hover:bg-cyan-500/30 transition-all cursor-pointer"
                     >
-                      + Add the first item
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add Item</span>
                     </button>
+                  )}
+                </div>
+
+                {activePlan.items.length === 0 ? (
+                  <div className="p-8 border border-dashed border-[var(--border-subtle)] rounded-2xl bg-[var(--surface-muted)]/40 text-center space-y-2">
+                    <p className="text-xs text-[var(--color-muted-foreground)]">No items added to this shortlist yet.</p>
+                    {planAllowsMutations && (
+                      <button
+                        type="button"
+                        onClick={() => setIsAddItemModalOpen(true)}
+                        className="text-xs font-bold text-cyan-400 hover:text-cyan-300 transition-colors cursor-pointer"
+                      >
+                        + Add the first item
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <div className="flex flex-col gap-3">
                     {activePlan.items.map((item) => {
-                      const itemCurr = item.currentPrice ? getDisplayPrice(item.currentPrice, currency) : null;
-                      const itemTgt = item.targetPrice ? getDisplayPrice(item.targetPrice, currency) : null;
+                      const itemCurr = item.snapshotCurrentPrice != null ? getDisplayPrice(item.snapshotCurrentPrice, currency) : null;
+                      const itemTgt = item.targetPrice != null ? getDisplayPrice(item.targetPrice, currency) : null;
                       const isTargetMet = itemCurr !== null && itemTgt !== null && itemCurr <= itemTgt;
+                      const isTerminalItem = item.status === 'PURCHASED' || item.status === 'REMOVED';
 
                       return (
                         <div
@@ -748,12 +722,15 @@ export const ShoppingPlansPage: React.FC<ShoppingPlansPageProps> = ({
                         >
                           <div className="space-y-1 max-w-md">
                             <div className="flex items-center gap-2 flex-wrap">
-                              {item.brand && (
-                                <span className="text-[10px] font-mono text-[var(--color-muted-foreground)] uppercase">
-                                  {item.brand}
+                              {renderItemStatusBadge(item.status)}
+                              <span className="text-[10px] font-mono text-[var(--color-muted-foreground)]">
+                                {`Qty ${item.quantity}`}
+                              </span>
+                              {item.timingSignal && (
+                                <span className="px-2 py-0.5 rounded-full text-[9px] font-mono bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                                  {item.timingSignal}
                                 </span>
                               )}
-                              {renderItemStatusBadge(item.status)}
                               {isTargetMet && (
                                 <span className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
                                   Target Price Met!
@@ -764,57 +741,41 @@ export const ShoppingPlansPage: React.FC<ShoppingPlansPageProps> = ({
                             <h4 className="text-sm font-bold text-[var(--color-foreground)]">
                               {item.productName}
                             </h4>
-
-                            {item.notes && (
-                              <p className="text-xs text-[var(--color-muted-foreground)] italic line-clamp-1">
-                                &ldquo;{item.notes}&rdquo;
-                              </p>
-                            )}
                           </div>
 
-                          {/* Right: Prices & Actions */}
                           <div className="flex items-center gap-4 self-end sm:self-auto flex-wrap">
                             <div className="text-right">
                               <span className="text-[10px] font-mono text-[var(--color-muted-foreground)] block">
-                                {itemTgt ? `Target: ${formatPrice(itemTgt, currency)}` : 'Target unassigned'}
+                                {itemTgt !== null ? `Target: ${formatPrice(itemTgt, currency)}` : 'Target unassigned'}
                               </span>
                               <span className="text-sm font-bold font-mono text-cyan-300 block">
-                                {itemCurr ? formatPrice(itemCurr, currency) : 'Price N/A'}
+                                {itemCurr !== null ? formatPrice(itemCurr, currency) : 'Price N/A'}
                               </span>
                             </div>
 
-                            {/* Status Quick Transitions */}
-                            <div className="flex items-center gap-1.5">
-                              {item.status !== 'READY_TO_BUY' && item.status !== 'PURCHASED' && (
+                            {planAllowsMutations && !isTerminalItem && (
+                              <div className="flex items-center gap-1.5">
+                                {item.status === 'BUY_NOW_RECOMMENDED' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleMarkItemPurchased(item.id)}
+                                    className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-teal-500/15 text-teal-300 border border-teal-500/30 hover:bg-teal-500/25 transition-all cursor-pointer"
+                                    title="Mark Purchased"
+                                  >
+                                    Mark Purchased
+                                  </button>
+                                )}
                                 <button
                                   type="button"
-                                  onClick={() => handleUpdateItemStatus(item.id, 'READY_TO_BUY')}
-                                  className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 transition-all cursor-pointer"
-                                  title="Mark Ready to Buy"
+                                  onClick={() => handleRemoveItem(item.id)}
+                                  className="p-1.5 text-zinc-500 hover:text-rose-400 transition-colors cursor-pointer"
+                                  title="Remove item from shortlist"
+                                  aria-label="Remove item"
                                 >
-                                  Ready
+                                  <X className="w-3.5 h-3.5" />
                                 </button>
-                              )}
-                              {item.status !== 'PURCHASED' && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleUpdateItemStatus(item.id, 'PURCHASED')}
-                                  className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-teal-500/15 text-teal-300 border border-teal-500/30 hover:bg-teal-500/25 transition-all cursor-pointer"
-                                  title="Mark Purchased"
-                                >
-                                  Bought
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveItem(item.id)}
-                                className="p-1.5 text-zinc-500 hover:text-rose-400 transition-colors cursor-pointer"
-                                title="Remove item from shortlist"
-                                aria-label="Remove item"
-                              >
-                                <X className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
+                              </div>
+                            )}
                           </div>
                         </div>
                       );
@@ -827,12 +788,22 @@ export const ShoppingPlansPage: React.FC<ShoppingPlansPageProps> = ({
         </div>
       )}
 
-      {/* Modal: Create Plan Wizard */}
+      {/* Modal: Create Plan */}
       {isCreateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="create-plan-modal-title"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              setIsCreateModalOpen(false);
+            }
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+        >
           <div className="w-full max-w-md rounded-2xl bg-[var(--surface-primary)] border border-cyan-500/30 p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
-              <h3 className="text-base font-bold text-[var(--color-foreground)] flex items-center gap-2">
+              <h3 id="create-plan-modal-title" className="text-base font-bold text-[var(--color-foreground)] flex items-center gap-2">
                 <Target className="w-4 h-4 text-cyan-400" />
                 Create New Shopping Plan
               </h3>
@@ -846,81 +817,53 @@ export const ShoppingPlansPage: React.FC<ShoppingPlansPageProps> = ({
               </button>
             </div>
 
-            {isDemoSandbox && (
-              <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-300 flex items-center gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span>Notice: Plan will be stored in local browser memory only (Demo Sandbox).</span>
-              </div>
-            )}
-
             {actionError && (
-              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">
+              <div role="alert" aria-live="polite" className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">
                 {actionError}
               </div>
             )}
 
             <form onSubmit={handleCreatePlan} className="space-y-4">
               <div>
-                <label htmlFor="plan-title-input" className="block text-xs font-mono uppercase text-[var(--color-muted-foreground)] mb-1">
-                  Plan Title
+                <label htmlFor="plan-name-input" className="block text-xs font-mono uppercase text-[var(--color-muted-foreground)] mb-1">
+                  Plan Name
                 </label>
                 <input
-                  id="plan-title-input"
+                  id="plan-name-input"
                   type="text"
                   required
-                  placeholder="e.g. Studio Sound & Streaming Setup"
-                  value={newPlanTitle}
-                  onChange={(e) => setNewPlanTitle(e.target.value)}
+                  placeholder="e.g. Studio Sound Setup"
+                  value={newPlanName}
+                  onChange={(e) => setNewPlanName(e.target.value)}
                   className="w-full px-3.5 py-2 rounded-xl bg-[var(--surface-muted)] border border-[var(--border-subtle)] text-sm text-[var(--color-foreground)] focus:outline-none focus:border-cyan-500"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="plan-category-select" className="block text-xs font-mono uppercase text-[var(--color-muted-foreground)] mb-1">
-                    Category
-                  </label>
-                  <select
-                    id="plan-category-select"
-                    value={newPlanCategory}
-                    onChange={(e) => setNewPlanCategory(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl bg-[var(--surface-muted)] border border-[var(--border-subtle)] text-sm text-[var(--color-foreground)] focus:outline-none focus:border-cyan-500"
-                  >
-                    <option value="Electronics">Electronics</option>
-                    <option value="Home & Office">Home &amp; Office</option>
-                    <option value="Audio">Audio</option>
-                    <option value="Photography">Photography</option>
-                    <option value="Gaming">Gaming</option>
-                    <option value="General">General</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label htmlFor="plan-budget-input" className="block text-xs font-mono uppercase text-[var(--color-muted-foreground)] mb-1">
-                    {`Ceiling Budget (${currency})`}
-                  </label>
-                  <input
-                    id="plan-budget-input"
-                    type="number"
-                    min="1"
-                    step="1"
-                    required
-                    value={newPlanBudget}
-                    onChange={(e) => setNewPlanBudget(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl bg-[var(--surface-muted)] border border-[var(--border-subtle)] text-sm text-[var(--color-foreground)] focus:outline-none focus:border-cyan-500"
-                  />
-                </div>
+              <div>
+                <label htmlFor="plan-description-input" className="block text-xs font-mono uppercase text-[var(--color-muted-foreground)] mb-1">
+                  Description (Optional)
+                </label>
+                <textarea
+                  id="plan-description-input"
+                  rows={2}
+                  placeholder="Optional notes about this shopping plan"
+                  value={newPlanDescription}
+                  onChange={(e) => setNewPlanDescription(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl bg-[var(--surface-muted)] border border-[var(--border-subtle)] text-xs text-[var(--color-foreground)] focus:outline-none focus:border-cyan-500 resize-none"
+                />
               </div>
 
               <div>
-                <label htmlFor="plan-deadline-input" className="block text-xs font-mono uppercase text-[var(--color-muted-foreground)] mb-1">
-                  Target Purchase Deadline (Optional)
+                <label htmlFor="plan-budget-input" className="block text-xs font-mono uppercase text-[var(--color-muted-foreground)] mb-1">
+                  {`Budget Limit (${currency})`}
                 </label>
                 <input
-                  id="plan-deadline-input"
-                  type="date"
-                  value={newPlanDeadline}
-                  onChange={(e) => setNewPlanDeadline(e.target.value)}
+                  id="plan-budget-input"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  value={newPlanBudget}
+                  onChange={(e) => setNewPlanBudget(e.target.value)}
                   className="w-full px-3.5 py-2 rounded-xl bg-[var(--surface-muted)] border border-[var(--border-subtle)] text-sm text-[var(--color-foreground)] focus:outline-none focus:border-cyan-500"
                 />
               </div>
@@ -947,10 +890,20 @@ export const ShoppingPlansPage: React.FC<ShoppingPlansPageProps> = ({
 
       {/* Modal: Add Item to Shortlist */}
       {isAddItemModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-item-modal-title"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              setIsAddItemModalOpen(false);
+            }
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+        >
           <div className="w-full max-w-md rounded-2xl bg-[var(--surface-primary)] border border-cyan-500/30 p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
-              <h3 className="text-base font-bold text-[var(--color-foreground)] flex items-center gap-2">
+              <h3 id="add-item-modal-title" className="text-base font-bold text-[var(--color-foreground)] flex items-center gap-2">
                 <ShoppingBag className="w-4 h-4 text-cyan-400" />
                 Add Shortlist Item
               </h3>
@@ -964,113 +917,60 @@ export const ShoppingPlansPage: React.FC<ShoppingPlansPageProps> = ({
               </button>
             </div>
 
-            {isDemoSandbox && (
-              <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-300 flex items-center gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span>Notice: Item will be stored in local browser memory only (Demo Sandbox).</span>
-              </div>
-            )}
-
             {actionError && (
-              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">
+              <div role="alert" aria-live="polite" className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">
                 {actionError}
               </div>
             )}
 
             <form onSubmit={handleAddItem} className="space-y-4">
               <div>
-                <label htmlFor="item-name-input" className="block text-xs font-mono uppercase text-[var(--color-muted-foreground)] mb-1">
-                  Product / Item Name
+                <label htmlFor="item-product-id-input" className="block text-xs font-mono uppercase text-[var(--color-muted-foreground)] mb-1">
+                  Product ID (UUID)
                 </label>
                 <input
-                  id="item-name-input"
+                  id="item-product-id-input"
                   type="text"
                   required
-                  placeholder="e.g. Sony WH-1000XM5 Headphones"
-                  value={newItemName}
-                  onChange={(e) => setNewItemName(e.target.value)}
+                  placeholder="e.g. 7c9e6679-7425-40de-944b-e07fc1f90ae7"
+                  value={newItemProductId}
+                  onChange={(e) => setNewItemProductId(e.target.value)}
                   className="w-full px-3.5 py-2 rounded-xl bg-[var(--surface-muted)] border border-[var(--border-subtle)] text-sm text-[var(--color-foreground)] focus:outline-none focus:border-cyan-500"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="item-brand-input" className="block text-xs font-mono uppercase text-[var(--color-muted-foreground)] mb-1">
-                    Brand (Optional)
+                  <label htmlFor="item-quantity-input" className="block text-xs font-mono uppercase text-[var(--color-muted-foreground)] mb-1">
+                    Quantity
                   </label>
                   <input
-                    id="item-brand-input"
-                    type="text"
-                    placeholder="e.g. Sony"
-                    value={newItemBrand}
-                    onChange={(e) => setNewItemBrand(e.target.value)}
+                    id="item-quantity-input"
+                    type="number"
+                    min="1"
+                    step="1"
+                    required
+                    value={newItemQuantity}
+                    onChange={(e) => setNewItemQuantity(e.target.value)}
                     className="w-full px-3.5 py-2 rounded-xl bg-[var(--surface-muted)] border border-[var(--border-subtle)] text-sm text-[var(--color-foreground)] focus:outline-none focus:border-cyan-500"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="item-priority-select" className="block text-xs font-mono uppercase text-[var(--color-muted-foreground)] mb-1">
-                    Priority
-                  </label>
-                  <select
-                    id="item-priority-select"
-                    value={newItemPriority}
-                    onChange={(e) => setNewItemPriority(e.target.value as 'LOW' | 'MEDIUM' | 'HIGH')}
-                    className="w-full px-3.5 py-2 rounded-xl bg-[var(--surface-muted)] border border-[var(--border-subtle)] text-sm text-[var(--color-foreground)] focus:outline-none focus:border-cyan-500"
-                  >
-                    <option value="HIGH">High</option>
-                    <option value="MEDIUM">Medium</option>
-                    <option value="LOW">Low</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
                   <label htmlFor="item-target-price-input" className="block text-xs font-mono uppercase text-[var(--color-muted-foreground)] mb-1">
-                    {`Target Price (${currency})`}
+                    {`Target Price (${currency}, Optional)`}
                   </label>
                   <input
                     id="item-target-price-input"
                     type="number"
                     step="0.01"
-                    min="0"
-                    placeholder="e.g. 300"
+                    min="0.01"
+                    placeholder="e.g. 300.00"
                     value={newItemTargetPrice}
                     onChange={(e) => setNewItemTargetPrice(e.target.value)}
                     className="w-full px-3.5 py-2 rounded-xl bg-[var(--surface-muted)] border border-[var(--border-subtle)] text-sm text-[var(--color-foreground)] focus:outline-none focus:border-cyan-500"
                   />
                 </div>
-
-                <div>
-                  <label htmlFor="item-current-price-input" className="block text-xs font-mono uppercase text-[var(--color-muted-foreground)] mb-1">
-                    {`Current Observed (${currency})`}
-                  </label>
-                  <input
-                    id="item-current-price-input"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder="e.g. 348"
-                    value={newItemCurrentPrice}
-                    onChange={(e) => setNewItemCurrentPrice(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl bg-[var(--surface-muted)] border border-[var(--border-subtle)] text-sm text-[var(--color-foreground)] focus:outline-none focus:border-cyan-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="item-notes-input" className="block text-xs font-mono uppercase text-[var(--color-muted-foreground)] mb-1">
-                  Strategy Notes (Optional)
-                </label>
-                <textarea
-                  id="item-notes-input"
-                  rows={2}
-                  placeholder="e.g. Awaiting seasonal holiday promotion drop; current trajectory suggests 10% dip in 14 days."
-                  value={newItemNotes}
-                  onChange={(e) => setNewItemNotes(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl bg-[var(--surface-muted)] border border-[var(--border-subtle)] text-xs text-[var(--color-foreground)] focus:outline-none focus:border-cyan-500 resize-none"
-                />
               </div>
 
               <div className="flex justify-end gap-2.5 pt-3 border-t border-[var(--border-subtle)]">
@@ -1092,14 +992,15 @@ export const ShoppingPlansPage: React.FC<ShoppingPlansPageProps> = ({
           </div>
         </div>
       )}
+
       {/* Modal: Edit Budget */}
       {isEditBudgetModalOpen && activePlan && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="w-full max-w-sm rounded-2xl bg-[var(--surface-primary)] border border-cyan-500/30 p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
               <h3 className="text-base font-bold text-[var(--color-foreground)] flex items-center gap-2">
                 <Target className="w-4 h-4 text-cyan-400" />
-                Update Ceiling Budget
+                Update Budget Limit
               </h3>
               <button
                 type="button"
@@ -1120,13 +1021,13 @@ export const ShoppingPlansPage: React.FC<ShoppingPlansPageProps> = ({
             <form onSubmit={handleUpdateBudget} className="space-y-4">
               <div>
                 <label htmlFor="edit-budget-input" className="block text-xs font-mono uppercase text-[var(--color-muted-foreground)] mb-1">
-                  {`New Ceiling Budget (${currency})`}
+                  {`New Budget Limit (${currency})`}
                 </label>
                 <input
                   id="edit-budget-input"
                   type="number"
-                  min="1"
-                  step="1"
+                  min="0.01"
+                  step="0.01"
                   required
                   value={editBudgetAmount}
                   onChange={(e) => setEditBudgetAmount(e.target.value)}
