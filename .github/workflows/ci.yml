@@ -58,22 +58,23 @@ jobs:
       postgres:
         image: postgres:17
         env:
-          POSTGRES_DB: pricepilot_ci_test
+          POSTGRES_DB: pricepilot_wu01_verification
           POSTGRES_USER: pricepilot_ci_user
           POSTGRES_PASSWORD: pricepilot_ci_password
         ports:
           - 5432:5432
         options: >-
-          --health-cmd="pg_isready -U pricepilot_ci_user -d pricepilot_ci_test"
+          --health-cmd="pg_isready -U pricepilot_ci_user -d pricepilot_wu01_verification"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
     env:
-      PG_HOST: localhost
+      PG_HOST: 127.0.0.1
       PG_PORT: '5432'
+      PG_DB: pricepilot_wu01_verification
       PG_USER: pricepilot_ci_user
       PG_PASSWORD: pricepilot_ci_password
-      SPRING_DATASOURCE_HOST: localhost
+      SPRING_DATASOURCE_HOST: 127.0.0.1
       SPRING_DATASOURCE_USERNAME: pricepilot_ci_user
       SPRING_DATASOURCE_PASSWORD: pricepilot_ci_password
     defaults:
@@ -98,8 +99,20 @@ jobs:
       - name: Wait for PostgreSQL 17 Readiness
         run: |
           for i in $(seq 1 30); do
-            if (echo > /dev/tcp/localhost/5432) 2>/dev/null; then
-              echo "PostgreSQL 17 is accepting connections on localhost:5432."
+            if command -v pg_isready >/dev/null 2>&1; then
+              if pg_isready -h 127.0.0.1 -p 5432 -U "$PG_USER" -d "$PG_DB" >/dev/null 2>&1; then
+                if command -v psql >/dev/null 2>&1; then
+                  if PGPASSWORD="$PG_PASSWORD" psql -h 127.0.0.1 -p 5432 -U "$PG_USER" -d postgres -c "SELECT 1;" >/dev/null 2>&1; then
+                    echo "PostgreSQL 17 is ready and accepting SQL queries on 127.0.0.1:5432."
+                    exit 0
+                  fi
+                else
+                  echo "PostgreSQL 17 is accepting connections on 127.0.0.1:5432."
+                  exit 0
+                fi
+              fi
+            elif (echo > /dev/tcp/127.0.0.1/5432) 2>/dev/null; then
+              echo "PostgreSQL 17 is accepting TCP connections on 127.0.0.1:5432."
               exit 0
             fi
             echo "Waiting for PostgreSQL 17 ($i/30)..."

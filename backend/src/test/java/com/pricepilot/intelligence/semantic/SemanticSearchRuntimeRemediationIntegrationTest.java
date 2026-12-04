@@ -14,6 +14,7 @@ import com.pricepilot.productprice.ProductPriceEntity;
 import com.pricepilot.productprice.ProductPriceRepository;
 import com.pricepilot.seller.SellerEntity;
 import com.pricepilot.seller.SellerRepository;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -60,11 +61,30 @@ public class SemanticSearchRuntimeRemediationIntegrationTest {
     @Autowired
     private SearchDiscoveryService searchDiscoveryService;
 
+    @Autowired
+    private EntityManager entityManager;
+
     @BeforeEach
     void setUp() {
+        // Clean child tables referencing products/sellers in FK order so shared H2 state from prior tests never blocks cleanup
+        entityManager.createNativeQuery("DELETE FROM predictive_alert_outbox").executeUpdate();
+        entityManager.createNativeQuery("DELETE FROM predictive_alerts").executeUpdate();
+        entityManager.createNativeQuery("DELETE FROM price_alerts").executeUpdate();
+        entityManager.createNativeQuery("DELETE FROM watchlist_alert_preferences").executeUpdate();
+        entityManager.createNativeQuery("DELETE FROM price_watchlists").executeUpdate();
+        entityManager.createNativeQuery("DELETE FROM saved_products").executeUpdate();
+        entityManager.createNativeQuery("DELETE FROM shopping_plan_items").executeUpdate();
+        entityManager.createNativeQuery("DELETE FROM semantic_embeddings").executeUpdate();
+        entityManager.createNativeQuery("DELETE FROM price_observations").executeUpdate();
+        entityManager.createNativeQuery("DELETE FROM price_histories").executeUpdate();
+        entityManager.createNativeQuery("DELETE FROM product_analytics").executeUpdate();
+        entityManager.createNativeQuery("DELETE FROM user_interaction_events").executeUpdate();
+        entityManager.createNativeQuery("DELETE FROM recommendation_history_events").executeUpdate();
+        entityManager.createNativeQuery("DELETE FROM price_forecast_evaluations").executeUpdate();
         productPriceRepository.deleteAll();
         productRepository.deleteAll();
         sellerRepository.deleteAll();
+        entityManager.flush();
 
         SellerEntity seller = sellerRepository.save(SellerEntity.builder()
                 .name("Official Electronics Store")

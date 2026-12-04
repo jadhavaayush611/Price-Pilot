@@ -5,18 +5,20 @@ on:
     branches: [ main, master, develop, maintenance ]
   pull_request:
     branches: [ main, master, develop, maintenance ]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  security-scan:
+  owasp-dependency-check:
+    name: OWASP Dependency Check (Backend)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      # 1. Maven Dependency Scan (Backend)
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
@@ -33,7 +35,7 @@ jobs:
         run: |
           cd backend
           chmod +x mvnw
-          ./mvnw dependency:tree -Dverbose > dependency-tree.txt
+          ./mvnw -B dependency:tree -Dverbose > dependency-tree.txt
           echo "=== Netty Dependencies ==="
           grep -i "netty" dependency-tree.txt || true
           echo "=== PostgreSQL Dependencies ==="
@@ -45,19 +47,29 @@ jobs:
         with:
           name: dependency-tree
           path: backend/dependency-tree.txt
+          retention-days: 7
 
       - name: Run OWASP Dependency Check (Backend)
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
         run: |
           cd backend
           chmod +x mvnw
-          ./mvnw -U clean verify \
-            org.owasp:dependency-check-maven:12.2.2:check \
-            -DfailBuildOnCVSS=7 \
-            -Dformat=HTML \
-            -DsuppressionFile=dependency-check-suppression.xml \
-            -DnvdApiKey=${NVD_API_KEY}
-        env:
-          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+          if [ -n "${NVD_API_KEY:-}" ]; then
+            ./mvnw -B -U test-compile \
+              org.owasp:dependency-check-maven:12.2.2:check \
+              -DfailBuildOnCVSS=7 \
+              -Dformat=HTML \
+              -DsuppressionFile=dependency-check-suppression.xml \
+              -DnvdApiKey="${NVD_API_KEY}"
+          else
+            echo "NVD_API_KEY secret is not configured; running OWASP Dependency Check without API key."
+            ./mvnw -B -U test-compile \
+              org.owasp:dependency-check-maven:12.2.2:check \
+              -DfailBuildOnCVSS=7 \
+              -Dformat=HTML \
+              -DsuppressionFile=dependency-check-suppression.xml
+          fi
 
       - name: Upload Dependency Check Report
         uses: actions/upload-artifact@v4
@@ -65,12 +77,20 @@ jobs:
         with:
           name: dependency-check-report
           path: backend/target/dependency-check-report.html
+          retention-days: 7
 
-      # 2. Frontend Dependency Scan
-      - name: Set up Node.js
+  frontend-npm-audit:
+    name: Frontend Dependency Audit (npm audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
           cache-dependency-path: 'frontend/package-lock.json'
 
@@ -78,13 +98,29 @@ jobs:
         run: |
           cd frontend
           npm ci
+          npm audit --json > npm-audit-report.json || true
           npm audit
 
-      # 3. Python Dependency Scan (AI Service & SDK)
-      - name: Set up Python
+      - name: Upload npm audit Report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-npm-audit-report
+          path: frontend/npm-audit-report.json
+          retention-days: 7
+
+  python-pip-audit:
+    name: Python Dependency Audit (pip-audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
         uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: '3.11'
 
       - name: Install pip-audit
         run: |
