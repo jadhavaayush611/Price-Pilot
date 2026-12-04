@@ -1,6 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import React from 'react';
+import { renderToString } from 'react-dom/server';
 import { parseValidUuids, UUID_REGEX } from './comparisonUtils';
 import { apiService, apiClient } from '../services/api';
+import { ComparisonTable } from '../components/comparison/ComparisonTable';
+import { getProjected30dSavingsDisplay } from '../components/comparison/comparisonProjection';
+import {
+  mockPredictiveCalibrated,
+  mockPredictiveInsufficient,
+  mockPredictivePointOnly,
+  mockPredictiveUncalibrated,
+} from '../fixtures/predictiveFixtures';
+import type { ComparisonResponse } from '../types';
 
 describe('Product Comparison Engine Unit & Contract Tests', () => {
   const uuid1 = 'a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d';
@@ -103,6 +114,85 @@ describe('Product Comparison Engine Unit & Contract Tests', () => {
       expect(result.products.length).toBe(2);
       expect(result.products[0].id).toBe(uuid1);
       expect(result.products[1].id).toBe(uuid2);
+    });
+  });
+
+  describe('Projected 30-Day Savings Comparison (WU-13 / UI-06)', () => {
+    it('formats validated 30d projected savings in USD and INR consistently', () => {
+      const usdProj = getProjected30dSavingsDisplay(mockPredictiveCalibrated, 'USD');
+      expect(usdProj.available).toBe(true);
+      expect(usdProj.label).toContain('Projected +$');
+      expect(usdProj.detail).toContain('not realized');
+
+      const inrProj = getProjected30dSavingsDisplay(mockPredictiveCalibrated, 'INR');
+      expect(inrProj.available).toBe(true);
+      expect(inrProj.label).toContain('Projected +₹');
+    });
+
+    it('enforces abstention for INSUFFICIENT_DATA, PROVISIONAL_POINT_ONLY, suppressed, and missing forecasts', () => {
+      const insuff = getProjected30dSavingsDisplay(mockPredictiveInsufficient, 'USD');
+      expect(insuff.available).toBe(false);
+      expect(insuff.label).toBe('Insufficient data');
+
+      const pointOnly = getProjected30dSavingsDisplay(mockPredictivePointOnly, 'USD');
+      expect(pointOnly.available).toBe(false);
+      expect(pointOnly.label).toBe('Projection unavailable');
+
+      const suppressed = getProjected30dSavingsDisplay(mockPredictiveUncalibrated, 'USD');
+      expect(suppressed.available).toBe(false);
+      expect(suppressed.label).toBe('Projection suppressed');
+
+      const missing = getProjected30dSavingsDisplay(null, 'USD');
+      expect(missing.available).toBe(false);
+      expect(missing.label).toBe('Projection unavailable');
+    });
+
+    it('renders Projected 30d Savings row in ComparisonTable with both valid and abstained products', () => {
+      const comparison: ComparisonResponse = {
+        comparisonId: 'comp-proj-1',
+        products: [
+          {
+            id: uuid1,
+            name: 'Calibrated Headphones',
+            brand: 'Sony',
+            category: 'Audio',
+            description: 'Calibrated',
+            imageUrl: '/products/headphones.svg',
+            prices: [],
+            lowestPrice: 329,
+          },
+          {
+            id: uuid2,
+            name: 'Sparse Monitor',
+            brand: 'LG',
+            category: 'Monitors',
+            description: 'Sparse',
+            imageUrl: '/products/monitor.svg',
+            prices: [],
+            lowestPrice: 499,
+          },
+        ],
+        rows: [],
+        scores: {},
+        summary: 'Side-by-side comparison',
+        createdAt: '2026-12-01T00:00:00Z',
+      };
+
+      const html = renderToString(
+        React.createElement(ComparisonTable, {
+          comparison,
+          predictiveByProduct: {
+            [uuid1]: { ...mockPredictiveCalibrated, productId: uuid1 },
+            [uuid2]: { ...mockPredictiveInsufficient, productId: uuid2 },
+          },
+        })
+      );
+
+      expect(html).toContain('Projected 30d Savings');
+      expect(html).toContain('Forecasted (not realized)');
+      expect(html).toContain('Projected +₹');
+      expect(html).toContain('78% drop prob');
+      expect(html).toContain('Insufficient data');
     });
   });
 });

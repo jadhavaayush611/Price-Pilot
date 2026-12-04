@@ -1,15 +1,25 @@
 import React from 'react';
-import type { ComparisonResponse } from '../../types';
+import type { ComparisonResponse, PredictiveIntelligenceResponse } from '../../types';
 import { ComparisonRowItem } from './ComparisonRowItem';
 import { ProductImage } from '../common/ProductImage';
-import { ArrowLeftRight, X, Sparkles } from 'lucide-react';
+import { getSavedCurrency } from '../../currency';
+import { getProjected30dSavingsDisplay } from './comparisonProjection';
+import { ArrowLeftRight, X, Sparkles, TrendingDown } from 'lucide-react';
 
 interface ComparisonTableProps {
   comparison: ComparisonResponse;
   onRemoveProduct?: (productId: string) => void;
+  predictiveByProduct?: Record<string, PredictiveIntelligenceResponse | null>;
+  predictiveLoading?: boolean;
 }
 
-export const ComparisonTable: React.FC<ComparisonTableProps> = ({ comparison, onRemoveProduct }) => {
+export const ComparisonTable: React.FC<ComparisonTableProps> = ({
+  comparison,
+  onRemoveProduct,
+  predictiveByProduct,
+  predictiveLoading = false,
+}) => {
+  const currency = getSavedCurrency();
   if (!comparison.products || comparison.products.length === 0) {
     return (
       <div className="p-12 text-center bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl text-[var(--color-muted-foreground)] space-y-2">
@@ -28,7 +38,7 @@ export const ComparisonTable: React.FC<ComparisonTableProps> = ({ comparison, on
             <Sparkles className="h-4 w-4" aria-hidden="true" />
           </div>
           <div>
-            <h4 className="text-xs uppercase font-bold tracking-wider text-emerald-600 dark:text-emerald-400">Comparison Intelligence Summary</h4>
+            <h2 className="text-xs uppercase font-bold tracking-wider text-emerald-600 dark:text-emerald-400">Comparison Intelligence Summary</h2>
             <p className="text-sm text-[var(--color-foreground)] mt-0.5 leading-relaxed font-medium">
               {comparison.summary}
             </p>
@@ -106,9 +116,9 @@ export const ComparisonTable: React.FC<ComparisonTableProps> = ({ comparison, on
                         <span className="text-[10px] uppercase font-semibold text-[var(--color-muted-foreground)] tracking-wider">
                           {p.brand}
                         </span>
-                        <h4 className="font-bold text-[var(--color-foreground)] text-xs sm:text-sm line-clamp-2 leading-snug" title={p.name}>
+                        <h3 className="font-bold text-[var(--color-foreground)] text-xs sm:text-sm line-clamp-2 leading-snug" title={p.name}>
                           {p.name}
-                        </h4>
+                        </h3>
                       </div>
 
                       {score && (
@@ -144,6 +154,54 @@ export const ComparisonTable: React.FC<ComparisonTableProps> = ({ comparison, on
             {comparison.rows.map((row, idx) => (
               <ComparisonRowItem key={idx} row={row} products={comparison.products} />
             ))}
+            <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface-accent)]/25">
+              <th
+                scope="row"
+                className="py-3 sm:py-3.5 px-3 sm:px-4 text-[11px] sm:text-xs font-semibold text-[var(--color-muted-foreground)] uppercase tracking-wider bg-[var(--color-surface)]/95 backdrop-blur-md sticky left-0 z-10 border-r border-[var(--color-border)] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)] dark:shadow-[2px_0_5px_-2px_rgba(0,0,0,0.3)] w-32 sm:w-48 md:w-56 text-left"
+              >
+                <div className="flex items-center gap-1.5">
+                  <TrendingDown className="h-3.5 w-3.5 text-cyan-500 shrink-0" aria-hidden="true" />
+                  <span>Projected 30d Savings</span>
+                </div>
+                <span className="block text-[9px] font-normal normal-case tracking-normal text-[var(--color-muted-foreground)] mt-0.5">
+                  Forecasted (not realized)
+                </span>
+              </th>
+              {comparison.products.map((p) => {
+                const projection = getProjected30dSavingsDisplay(
+                  predictiveByProduct?.[p.id],
+                  currency,
+                  predictiveLoading
+                );
+                return (
+                  <td
+                    key={p.id}
+                    className="py-3 sm:py-3.5 px-3 sm:px-4 text-xs sm:text-sm border-r border-[var(--color-border)] last:border-r-0 align-top"
+                  >
+                    {projection.available ? (
+                      <div className="space-y-1">
+                        <span className="inline-flex items-center gap-1 font-mono font-semibold text-cyan-700 dark:text-cyan-300 bg-cyan-500/15 border border-cyan-500/30 px-2 py-0.5 rounded-lg text-xs">
+                          {projection.label}
+                        </span>
+                        <p className="text-[10px] text-[var(--color-muted-foreground)]">
+                          {projection.detail}
+                          {projection.dropProbText ? ` • ${projection.dropProbText}` : ''}
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-0.5">
+                        <span className="text-xs font-medium text-[var(--color-muted-foreground)]">
+                          {projection.label}
+                        </span>
+                        <p className="text-[10px] text-[var(--color-muted-foreground)]/80">
+                          {projection.detail}
+                        </p>
+                      </div>
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
           </tbody>
         </table>
       </div>

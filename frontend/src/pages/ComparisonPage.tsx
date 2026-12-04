@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { apiService } from '../services/api';
-import type { ComparisonResponse, ProductWithPrices, Product, SavedComparison } from '../types';
+import type { ComparisonResponse, PredictiveIntelligenceResponse, ProductWithPrices, Product, SavedComparison } from '../types';
 import { ComparisonTable } from '../components/comparison/ComparisonTable';
 import { ComparisonSelector } from '../components/comparison/ComparisonSelector';
 import { ComparisonSkeleton } from '../components/comparison/ComparisonSkeleton';
@@ -18,6 +18,8 @@ export const ComparisonPage: React.FC = () => {
 
   const [availableProducts, setAvailableProducts] = useState<(ProductWithPrices | Product)[]>([]);
   const [comparisonData, setComparisonData] = useState<ComparisonResponse | null>(null);
+  const [predictiveByProduct, setPredictiveByProduct] = useState<Record<string, PredictiveIntelligenceResponse | null>>({});
+  const [predictiveLoading, setPredictiveLoading] = useState<boolean>(false);
   const [savedComparisons, setSavedComparisons] = useState<SavedComparison[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -118,6 +120,38 @@ export const ComparisonPage: React.FC = () => {
       })
       .finally(() => setLoading(false));
   }, [selectedIds, sessionParam]);
+
+  // Fetch authoritative WU-10 predictive intelligence for compared products
+  useEffect(() => {
+    const products = comparisonData?.products;
+    if (!products || products.length === 0) {
+      setPredictiveByProduct({});
+      setPredictiveLoading(false);
+      return;
+    }
+
+    let isActive = true;
+    setPredictiveLoading(true);
+    Promise.allSettled(products.map((p) => apiService.getPredictiveIntelligence(p.id)))
+      .then((results) => {
+        if (!isActive) return;
+        const map: Record<string, PredictiveIntelligenceResponse | null> = {};
+        products.forEach((p, idx) => {
+          const res = results[idx];
+          map[p.id] = res.status === 'fulfilled' ? res.value : null;
+        });
+        setPredictiveByProduct(map);
+      })
+      .finally(() => {
+        if (isActive) {
+          setPredictiveLoading(false);
+        }
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, [comparisonData]);
 
   const handleSelectionChange = (newIds: string[]) => {
     const validOnly = parseValidUuids(newIds.join(','));
@@ -233,7 +267,7 @@ export const ComparisonPage: React.FC = () => {
       {showSavedDrawer && (
         <div className="p-5 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl space-y-4 shadow-xl animate-in fade-in duration-200">
           <div className="flex items-center justify-between border-b border-[var(--color-border)] pb-3">
-            <h3 className="text-sm font-bold text-[var(--color-foreground)]">Your Saved Comparisons</h3>
+            <h2 className="text-sm font-bold text-[var(--color-foreground)]">Your Saved Comparisons</h2>
             <button onClick={() => setShowSavedDrawer(false)} className="text-xs text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]">Close</button>
           </div>
 
@@ -245,7 +279,7 @@ export const ComparisonPage: React.FC = () => {
                 <div key={saved.id} className="p-3 bg-[var(--color-surface-accent)]/60 border border-[var(--color-border)] rounded-xl space-y-2 flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between">
-                      <h4 className="text-xs font-bold text-[var(--color-foreground)] truncate">{saved.name}</h4>
+                      <h3 className="text-xs font-bold text-[var(--color-foreground)] truncate">{saved.name}</h3>
                       <span className="text-[10px] text-[var(--color-muted-foreground)] font-mono">
                         {new Date(saved.createdAt).toLocaleDateString()}
                       </span>
@@ -290,6 +324,8 @@ export const ComparisonPage: React.FC = () => {
       ) : comparisonData ? (
         <ComparisonTable
           comparison={comparisonData}
+          predictiveByProduct={predictiveByProduct}
+          predictiveLoading={predictiveLoading}
           onRemoveProduct={(id) => handleSelectionChange(selectedIds.filter(i => i !== id))}
         />
       ) : selectedIds.length === 1 ? (

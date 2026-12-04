@@ -148,6 +148,7 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
                   label="Score"
                 />
                 <div className="flex flex-col font-mono text-xs">
+                  <span className="sr-only">Confidence unavailable</span>
                   <span
                     title={score?.baseScore !== undefined && score?.personalizationContribution !== undefined
                       ? `Base Score: ${Math.round(score.baseScore)} | Preference Match: ${score.personalizationContribution >= 0 ? '+' : ''}${score.personalizationContribution.toFixed(1)}`
@@ -164,6 +165,7 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
               </>
             ) : (
               <div className="flex flex-col font-mono text-xs">
+                <span className="sr-only">Confidence unavailable</span>
                 <span className="text-[11px] text-[var(--color-muted-foreground)] italic font-medium px-2 py-1 rounded-lg bg-[var(--glass-surface-accent)]/50 border border-[var(--glass-border)]">
                   Score unavailable
                 </span>
@@ -186,9 +188,9 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
 
         {/* Product Identity & Objective Facts */}
         <div className="space-y-1">
-          <h3 className="text-sm font-semibold text-[var(--color-foreground)] line-clamp-2 transition-colors">
+          <h2 className="text-sm font-semibold text-[var(--color-foreground)] line-clamp-2 transition-colors">
             {product.name}
-          </h3>
+          </h2>
           <p className="text-xs text-[var(--color-muted-foreground)] line-clamp-2">{product.description}</p>
         </div>
 
@@ -202,10 +204,10 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
         {/* Personalized Evidence Section ("Why this matches you") */}
         {personalizationEvidence && personalizationEvidence.length > 0 && (
           <section aria-label="Why this matches your preferences" className="bg-indigo-500/10 border border-indigo-500/25 rounded-xl p-3 space-y-2">
-            <h4 className="text-xs font-mono font-bold text-indigo-300 flex items-center gap-1.5 uppercase tracking-wide">
+            <h3 className="text-xs font-mono font-bold text-indigo-300 flex items-center gap-1.5 uppercase tracking-wide">
               <UserCheck className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
               Matches Your Preferences
-            </h4>
+            </h3>
             <ul className="space-y-1.5 text-xs text-[var(--color-foreground)]">
               {personalizationEvidence.map((ev, idx) => (
                 <li key={idx} className="flex items-start gap-1.5">
@@ -222,10 +224,10 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
         {/* Supporting Factors ("Objective Product Strengths") */}
         {isRecommended && supportingFactors && supportingFactors.length > 0 && (
           <section aria-label="Why this product" className="bg-emerald-500/10 border border-emerald-500/25 rounded-xl p-3 space-y-2">
-            <h4 className="text-xs font-mono font-bold text-emerald-400 flex items-center gap-1.5 uppercase tracking-wide">
+            <h3 className="text-xs font-mono font-bold text-emerald-400 flex items-center gap-1.5 uppercase tracking-wide">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
               Product Intelligence Facts
-            </h4>
+            </h3>
             <ul className="space-y-1 text-xs text-[var(--color-muted-foreground)]">
               {supportingFactors.map((factor, idx) => (
                 <li key={idx} className="flex items-start gap-1.5">

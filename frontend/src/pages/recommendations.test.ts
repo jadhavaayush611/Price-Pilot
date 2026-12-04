@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import React from 'react';
+import { renderToString } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
 import { apiService, apiClient } from '../services/api';
+import { RecommendationList } from '../components/recommendation/RecommendationList';
 import type { RecommendationResponse, UserShoppingPreference } from '../types';
 
 describe('Personalized Recommendations & Preferences Integration Tests', () => {
@@ -157,5 +161,103 @@ describe('Personalized Recommendations & Preferences Integration Tests', () => {
     expect(result.currency).toBe('USD');
     expect(result.minBudget).toBe(500);
     expect(result.maxBudget).toBe(2000);
+  });
+
+  it('renders ConfidenceRing with accessible role and label when confidence is available', () => {
+    const recResponse: RecommendationResponse = {
+      recommendedProducts: [
+        {
+          id: 'prod-1',
+          name: 'Sony WH-1000XM5',
+          brand: 'Sony',
+          category: 'Headphones',
+          description: 'ANC headphones',
+          imageUrl: '/products/headphones.svg',
+          prices: [],
+          lowestPrice: 329.0,
+        },
+      ],
+      scores: [
+        {
+          productId: 'prod-1',
+          productName: 'Sony WH-1000XM5',
+          overallScore: 88,
+          priceValueScore: 85,
+          featureScore: 90,
+          popularityScore: 89,
+          breakdown: {},
+          recommendationBadge: 'BEST OVERALL',
+        },
+      ],
+      confidence: 0.84,
+      explanation: 'Strong match for your audio preferences.',
+      strategyUsed: 'PERSONALIZED_HYBRID_SCORER',
+      generatedAt: '2026-12-01T00:00:00Z',
+    };
+
+    const html = renderToString(
+      React.createElement(
+        MemoryRouter,
+        null,
+        React.createElement(RecommendationList, {
+          recommendations: recResponse,
+          isPersonalized: true,
+        })
+      )
+    );
+
+    expect(html).toContain('role="progressbar"');
+    expect(html).toContain('aria-label="Confidence"');
+    expect(html).toContain('aria-valuenow="84"');
+    expect(html).toContain('84%');
+  });
+
+  it('handles missing or null confidence gracefully without fabricating confidence values', () => {
+    const recResponse: RecommendationResponse = {
+      recommendedProducts: [
+        {
+          id: 'prod-2',
+          name: 'Studio Desk Lamp',
+          brand: 'BenQ',
+          category: 'Lighting',
+          description: 'Desk lamp',
+          imageUrl: '/products/lamp.svg',
+          prices: [],
+          lowestPrice: 189.0,
+        },
+      ],
+      scores: [
+        {
+          productId: 'prod-2',
+          productName: 'Studio Desk Lamp',
+          overallScore: 76,
+          priceValueScore: 74,
+          featureScore: 78,
+          popularityScore: 75,
+          breakdown: {},
+          recommendationBadge: 'ALTERNATIVE',
+        },
+      ],
+      confidence: undefined,
+      explanation: 'Solid match.',
+      strategyUsed: 'PERSONALIZED_HYBRID_SCORER',
+      generatedAt: '2026-12-01T00:00:00Z',
+    };
+
+    const html = renderToString(
+      React.createElement(
+        MemoryRouter,
+        null,
+        React.createElement(RecommendationList, {
+          recommendations: recResponse,
+          isPersonalized: true,
+        })
+      )
+    );
+
+    expect(html).not.toContain('aria-label="Confidence"');
+    expect(html).toContain('Confidence unavailable');
+    expect(html).toContain('aria-label="Score"');
+    expect(html).toContain('76');
   });
 });

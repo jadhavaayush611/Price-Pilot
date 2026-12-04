@@ -102,7 +102,7 @@ export const SearchResults: React.FC<SearchResultsProps> = React.memo(({
         <div className="h-14 w-14 rounded-2xl bg-[var(--surface-accent)] border border-[var(--border-subtle)] flex items-center justify-center mb-4 shadow-inner">
           <Inbox className="h-7 w-7 text-cyan-400" aria-hidden="true" />
         </div>
-        <h3 className="text-[var(--color-foreground)] font-bold text-base mb-1">No products found</h3>
+        <h2 className="text-[var(--color-foreground)] font-bold text-base mb-1">No products found</h2>
         <p className="text-xs text-[var(--color-muted-foreground)] max-w-xs leading-relaxed">
           We couldn't find any products matching your search criteria. Try adjusting your filters, budget, or spelling.
         </p>
@@ -263,9 +263,9 @@ export const SearchResults: React.FC<SearchResultsProps> = React.memo(({
                 </div>
                 
                 {/* Title */}
-                <h3 className="font-bold text-[var(--color-foreground)] text-base leading-snug mt-1.5 mb-2 line-clamp-2 group-hover:text-cyan-300 transition-colors">
+                <h2 className="font-bold text-[var(--color-foreground)] text-base leading-snug mt-1.5 mb-2 line-clamp-2 group-hover:text-cyan-300 transition-colors">
                   {product.name}
-                </h3>
+                </h2>
 
                 {/* Personalized Evidence (Preference Alignment) */}
                 {isItemPersonalized && product.personalizedEvidence && product.personalizedEvidence.reasons && product.personalizedEvidence.reasons.length > 0 ? (

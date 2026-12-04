@@ -712,7 +712,7 @@ export const ProductPage: React.FC = () => {
           </div>
 
           <div className="flex flex-col gap-2">
-            <h3 className="text-xs font-mono font-bold text-[var(--color-muted-foreground)] uppercase tracking-widest">Overview</h3>
+            <h2 className="text-xs font-mono font-bold text-[var(--color-muted-foreground)] uppercase tracking-widest">Overview</h2>
             <p className="text-sm text-[var(--color-muted-foreground)] leading-relaxed font-normal">
               {product.description}
             </p>
@@ -1060,7 +1060,7 @@ export const ProductPage: React.FC = () => {
          ) : (
            <div className="flex flex-col items-center justify-center py-12 px-6 border border-[var(--color-border)] border-dashed rounded-2xl bg-[var(--color-surface)] text-center">
              <ShoppingBag className="h-8 w-8 text-[var(--color-muted-foreground)] mb-3" />
-             <h4 className="text-sm font-semibold text-[var(--color-foreground)] mb-1">No Active Sellers</h4>
+             <h3 className="text-sm font-semibold text-[var(--color-foreground)] mb-1">No Active Sellers</h3>
              <p className="text-xs text-[var(--color-muted-foreground)] max-w-xs leading-relaxed">
                We couldn't locate any live purchase links for this product listing. Please check back later.
              </p>

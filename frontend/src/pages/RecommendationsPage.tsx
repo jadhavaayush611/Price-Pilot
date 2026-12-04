@@ -124,30 +124,30 @@ export const RecommendationsPage: React.FC = () => {
 
         <div className="pt-8 border-t border-[var(--glass-border)] grid grid-cols-1 sm:grid-cols-3 gap-4 text-left max-w-2xl mx-auto">
           <GlassPanel className="p-4 space-y-1.5">
-            <h3 className="text-xs font-bold text-[var(--color-foreground)] flex items-center gap-1.5">
+            <h2 className="text-xs font-bold text-[var(--color-foreground)] flex items-center gap-1.5">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
               Preference Matching
-            </h3>
+            </h2>
             <p className="text-[11px] text-[var(--color-muted-foreground)]">
               Prioritize your favorite brands and target budget thresholds.
             </p>
           </GlassPanel>
 
           <GlassPanel className="p-4 space-y-1.5">
-            <h3 className="text-xs font-bold text-[var(--color-foreground)] flex items-center gap-1.5">
+            <h2 className="text-xs font-bold text-[var(--color-foreground)] flex items-center gap-1.5">
               <CheckCircle2 className="w-3.5 h-3.5 text-indigo-400" />
               Verified Matching
-            </h3>
+            </h2>
             <p className="text-[11px] text-[var(--color-muted-foreground)]">
               Clear factual explanations for why each product matches your profile.
             </p>
           </GlassPanel>
 
           <GlassPanel className="p-4 space-y-1.5">
-            <h3 className="text-xs font-bold text-[var(--color-foreground)] flex items-center gap-1.5">
+            <h2 className="text-xs font-bold text-[var(--color-foreground)] flex items-center gap-1.5">
               <Shield className="w-3.5 h-3.5 text-cyan-400" />
               Zero Manipulation
-            </h3>
+            </h2>
             <p className="text-[11px] text-[var(--color-muted-foreground)]">
               Deterministic ranking without sponsored promotions or affiliate bias.
             </p>
@@ -202,7 +202,7 @@ export const RecommendationsPage: React.FC = () => {
               <Info className="w-4 h-4" />
             </div>
             <div className="space-y-0.5">
-              <h3 className="text-xs font-bold text-[var(--color-foreground)]">Welcome to PricePilot Personalization</h3>
+              <h2 className="text-xs font-bold text-[var(--color-foreground)]">Welcome to PricePilot Personalization</h2>
               <p className="text-xs text-[var(--color-muted-foreground)] leading-relaxed">
                 Your recommendations will become more tailored as PricePilot learns what matters to you. Configure your preferred brands and budget bounds to jumpstart your recommendations.
               </p>

@@ -262,9 +262,9 @@ export const FeaturedPricePreview: React.FC<FeaturedPricePreviewProps> = ({ init
               <span className="text-[var(--color-border)]">·</span>
               <span className="text-[var(--color-muted-foreground)] font-medium">Price History</span>
             </div>
-            <h4 className="text-xs sm:text-sm font-bold text-[var(--color-foreground)] group-hover:text-[var(--color-primary)] truncate mt-0.5 transition-colors">
+            <h3 className="text-xs sm:text-sm font-bold text-[var(--color-foreground)] group-hover:text-[var(--color-primary)] truncate mt-0.5 transition-colors">
               {product.name}
-            </h4>
+            </h3>
           </div>
         </div>
 

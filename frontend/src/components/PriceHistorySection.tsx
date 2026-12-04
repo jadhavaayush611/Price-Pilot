@@ -195,18 +195,22 @@ export const PriceHistorySection: React.FC<PriceHistorySectionProps> = ({ produc
                 </span>
                 <div className="flex items-center gap-2">
                   <button
+                    type="button"
                     onClick={() => setCurrentPage(prev => Math.max(0, prev - 1))}
                     disabled={currentPage === 0}
+                    aria-label="Previous price history page"
                     className="p-2 rounded-xl border border-[var(--glass-border)] bg-[var(--glass-surface-accent)] hover:bg-[var(--glass-border)]/40 disabled:opacity-30 text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] transition-all cursor-pointer shadow-xs"
                   >
-                    <ChevronLeft className="h-4 w-4" />
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                   </button>
                   <button
+                    type="button"
                     onClick={() => setCurrentPage(prev => Math.min(totalPages - 1, prev + 1))}
                     disabled={currentPage === totalPages - 1}
+                    aria-label="Next price history page"
                     className="p-2 rounded-xl border border-[var(--glass-border)] bg-[var(--glass-surface-accent)] hover:bg-[var(--glass-border)]/40 disabled:opacity-30 text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] transition-all cursor-pointer shadow-xs"
                   >
-                    <ChevronRight className="h-4 w-4" />
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
               </div>

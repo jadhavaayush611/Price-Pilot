@@ -17,7 +17,7 @@ const DefaultLazyIntelligenceCanvas = lazy(() => import('./IntelligenceCanvas'))
 export const DeferredIntelligenceCenterpiece: React.FC<DeferredIntelligenceCenterpieceProps> = ({
   products = [],
   onSelectProduct,
-  rootMargin = '200px 0px',
+  rootMargin = '100px 0px',
   reducedMotion,
   canvasLoader,
 }) => {

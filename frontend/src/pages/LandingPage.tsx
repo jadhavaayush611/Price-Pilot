@@ -370,7 +370,7 @@ export const LandingPage: React.FC = () => {
                 <CheckCircle2 className="h-5 w-5" />
               </div>
               <div className="flex flex-col gap-1.5">
-                <h4 className="font-semibold text-[var(--color-foreground)] text-sm">Save Hours of Research</h4>
+                <h3 className="font-semibold text-[var(--color-foreground)] text-sm">Save Hours of Research</h3>
                 <p className="text-xs text-[var(--color-muted-foreground)] leading-relaxed">
                   Stop manually opening tabs for Amazon, Best Buy, and Walmart. We monitor them all under a single dashboard.
                 </p>
@@ -383,7 +383,7 @@ export const LandingPage: React.FC = () => {
                 <CheckCircle2 className="h-5 w-5" />
               </div>
               <div className="flex flex-col gap-1.5">
-                <h4 className="font-semibold text-[var(--color-foreground)] text-sm">Direct Store Checkout</h4>
+                <h3 className="font-semibold text-[var(--color-foreground)] text-sm">Direct Store Checkout</h3>
                 <p className="text-xs text-[var(--color-muted-foreground)] leading-relaxed">
                   We supply original store hyperlinks directly. Zero middle-man markups, tracking cookies, or custom fees.
                 </p>
@@ -396,7 +396,7 @@ export const LandingPage: React.FC = () => {
                 <CheckCircle2 className="h-5 w-5" />
               </div>
               <div className="flex flex-col gap-1.5">
-                <h4 className="font-semibold text-[var(--color-foreground)] text-sm">Accurate Price Analytics</h4>
+                <h3 className="font-semibold text-[var(--color-foreground)] text-sm">Accurate Price Analytics</h3>
                 <p className="text-xs text-[var(--color-muted-foreground)] leading-relaxed">
                   Compare historical lowest prices vs. current listings to identify if the current discount is truly a deal.
                 </p>
@@ -409,7 +409,7 @@ export const LandingPage: React.FC = () => {
                 <CheckCircle2 className="h-5 w-5" />
               </div>
               <div className="flex flex-col gap-1.5">
-                <h4 className="font-semibold text-[var(--color-foreground)] text-sm">Zero Manipulation</h4>
+                <h3 className="font-semibold text-[var(--color-foreground)] text-sm">Zero Manipulation</h3>
                 <p className="text-xs text-[var(--color-muted-foreground)] leading-relaxed">
                   We rank listings strictly by cost, guaranteeing that sponsor bias won't color your comparison flow.
                 </p>

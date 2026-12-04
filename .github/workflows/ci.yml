@@ -1,0 +1,189 @@
+name: CI - Build and Test Validation
+
+on:
+  push:
+    branches: [ main, master, develop, maintenance ]
+  pull_request:
+    branches: [ main, master, develop, maintenance ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  frontend:
+    name: Frontend (React 19 & TypeScript)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: 'frontend/package-lock.json'
+
+      - name: Print Node and npm Versions
+        run: |
+          node --version
+          npm --version
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run Vitest Suite
+        run: npx vitest run
+
+      - name: Build Production Bundle
+        run: npm run build
+
+  backend:
+    name: Backend (Spring Boot & Java 21)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: pricepilot_ci_test
+          POSTGRES_USER: pricepilot_ci_user
+          POSTGRES_PASSWORD: pricepilot_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U pricepilot_ci_user -d pricepilot_ci_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    env:
+      PG_HOST: localhost
+      PG_PORT: '5432'
+      PG_USER: pricepilot_ci_user
+      PG_PASSWORD: pricepilot_ci_password
+      SPRING_DATASOURCE_HOST: localhost
+      SPRING_DATASOURCE_USERNAME: pricepilot_ci_user
+      SPRING_DATASOURCE_PASSWORD: pricepilot_ci_password
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Verify Maven and Java Environment
+        run: |
+          chmod +x mvnw
+          ./mvnw -version
+
+      - name: Wait for PostgreSQL 17 Readiness
+        run: |
+          for i in $(seq 1 30); do
+            if (echo > /dev/tcp/localhost/5432) 2>/dev/null; then
+              echo "PostgreSQL 17 is accepting connections on localhost:5432."
+              exit 0
+            fi
+            echo "Waiting for PostgreSQL 17 ($i/30)..."
+            sleep 2
+          done
+          echo "PostgreSQL 17 did not become ready in time." >&2
+          exit 1
+
+      - name: Run Unit & Integration Tests
+        run: ./mvnw -B test
+
+      - name: Verify Native PostgreSQL Integration Tests Executed (Zero Skips)
+        run: |
+          python3 - <<'PY'
+          import glob, os, sys, xml.etree.ElementTree as ET
+
+          expected = {
+              "NativePostgreSqlCollectionIntegrationTest",
+              "NativePostgreSqlForecastIntegrationTest",
+              "NativePostgreSqlForecastEvaluationIntegrationTest",
+              "NativePostgreSqlPredictiveAlertIntegrationTest",
+              "NativePostgreSqlPriceObservationVerificationTest",
+              "NativePostgreSqlCatalogImageMigrationVerificationTest",
+              "NativePostgreSqlSeasonalityIntegrationTest",
+              "NativePostgreSqlShoppingPlanIntegrationTest",
+          }
+
+          found = {}
+          for path in sorted(glob.glob("target/surefire-reports/TEST-*NativePostgreSql*.xml")):
+              root = ET.parse(path).getroot()
+              name = root.attrib.get("name", os.path.basename(path)).split(".")[-1]
+              tests = int(root.attrib.get("tests", 0))
+              skipped = int(root.attrib.get("skipped", 0))
+              failures = int(root.attrib.get("failures", 0))
+              errors = int(root.attrib.get("errors", 0))
+              found[name] = (tests, skipped, failures, errors)
+              print(f"{name}: tests={tests}, skipped={skipped}, failures={failures}, errors={errors}")
+
+          missing = sorted(expected - set(found))
+          bad = [k for k, (t, s, f, e) in found.items() if t == 0 or s > 0 or f > 0 or e > 0]
+          if missing or bad:
+              print(f"ERROR: missing={missing}, failed_or_skipped={bad}", file=sys.stderr)
+              sys.exit(1)
+          print(f"Verified all {len(expected)} NativePostgreSql integration test suites executed with 0 skips.")
+          PY
+
+      - name: Upload Surefire Reports on Failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-surefire-reports
+          path: backend/target/surefire-reports/
+          retention-days: 7
+
+      - name: Package Production Artifact
+        run: ./mvnw -B package -DskipTests
+
+  python-ai:
+    name: Python AI Service (FastAPI & Python 3.11)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: pricepilot-ai
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: 'pricepilot-ai/requirements.txt'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Pytest Suite
+        env:
+          PYTHONPATH: .
+          MODEL_DIR: models/recommendation
+          ENV: dev
+          PRICEPILOT_AI_API_KEY: ci-test-key-12345
+        run: pytest tests/ -v
