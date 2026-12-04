@@ -109,8 +109,8 @@ jobs:
           path: frontend/npm-audit-report.json
           retention-days: 7
 
-  python-pip-audit:
-    name: Python Dependency Audit (pip-audit)
+  python-ai-pip-audit:
+    name: Python AI Service Dependency Audit (pip-audit)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -122,23 +122,65 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install pip-audit
+      - name: Upgrade Runner Tooling and Install pip-audit
         run: |
-          python -m pip install --upgrade pip
-          pip install pip-audit
+          python -m pip install --upgrade pip "setuptools>=84.1.0" pip-audit
+          python -c "import setuptools; print('setuptools:', setuptools.__version__)"
 
       - name: Run pip-audit on AI Service
         run: |
           cd pricepilot-ai
           if [ -f requirements.txt ]; then
             pip install -r requirements.txt
-            pip-audit
+            python -c "import setuptools; from packaging.version import Version; v = setuptools.__version__; print('setuptools:', v); assert Version(v) >= Version('84.1.0'), f'setuptools {v} is below 84.1.0'"
+            status=0
+            pip-audit || status=$?
+            pip-audit -f json -o pip-audit-ai-report.json || true
+            exit $status
           fi
+
+      - name: Upload AI Service pip-audit Report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: python-ai-pip-audit-report
+          path: pricepilot-ai/pip-audit-ai-report.json
+          retention-days: 7
+
+  python-sdk-pip-audit:
+    name: Python SDK Dependency Audit (pip-audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Upgrade Runner Tooling and Install pip-audit
+        run: |
+          python -m pip install --upgrade pip "setuptools>=84.1.0" pip-audit
+          python -c "import setuptools; print('setuptools:', setuptools.__version__)"
 
       - name: Run pip-audit on Python SDK
         run: |
           cd pricepilot-python-sdk
           if [ -f requirements.txt ]; then
             pip install -r requirements.txt
-            pip-audit
+            python -c "import setuptools; from packaging.version import Version; v = setuptools.__version__; print('setuptools:', v); assert Version(v) >= Version('84.1.0'), f'setuptools {v} is below 84.1.0'"
+            status=0
+            pip-audit || status=$?
+            pip-audit -f json -o pip-audit-sdk-report.json || true
+            exit $status
           fi
+
+      - name: Upload Python SDK pip-audit Report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: python-sdk-pip-audit-report
+          path: pricepilot-python-sdk/pip-audit-sdk-report.json
+          retention-days: 7
